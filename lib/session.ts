@@ -3,8 +3,8 @@ import { db } from "@/lib/db"
 import type { GoogleProfile } from "@/lib/google"
 import { scheduleOwnerWeek } from "@/lib/notifications/schedule"
 import { deleteSubscription } from "@/lib/notifications/subscriptions"
-import { moveGuestToAccount } from "@/lib/owner-move"
-import { cookieIn, visitorFrom } from "@/lib/visitor"
+import { guestFrom, moveGuestToAccount } from "@/lib/owner-move"
+import { cookieIn } from "@/lib/visitor"
 
 // Signing in is optional. A signed-in browser carries a session cookie with a random token; the sessions table
 // keeps only the token's SHA-256, so a copy of the table can't sign anyone in.
@@ -37,10 +37,11 @@ async function userFrom(request: Request) {
   return session.user
 }
 
-// Whose reminders this request reads and changes: the signed-in user's, or else this browser's visitor id. Null
-// when there's neither, and then the route refuses with noVisitor().
+// Whose reminders this request reads and changes: the signed-in user's, or else this browser's guest id. Null when
+// there's neither, or when the visitor cookie holds an account's id (guestFrom), and then the route refuses with
+// noVisitor().
 async function ownerFrom(request: Request) {
-  return (await userFrom(request))?.id ?? visitorFrom(request)
+  return (await userFrom(request))?.id ?? (await guestFrom(request))
 }
 
 // Signs `profile` in: finds or makes their account, moves this browser's guest reminders and push subscriptions

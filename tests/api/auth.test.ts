@@ -1,14 +1,18 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest"
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { GET as callback } from "@/app/api/auth/callback/google/route"
 import { GET as me } from "@/app/api/auth/me/route"
 import { GET as signin } from "@/app/api/auth/signin/google/route"
 import { POST as signout } from "@/app/api/auth/signout/route"
-import { PATCH } from "@/app/api/reminders/[id]/route"
+import { DELETE as unsubscribe } from "@/app/api/push/subscriptions/route"
+import { DELETE, PATCH } from "@/app/api/reminders/[id]/route"
+import { POST as create } from "@/app/api/reminders/route"
+import { GET as week } from "@/app/api/week/route"
 import { db } from "@/lib/db"
 import { endpoints } from "@/lib/google"
-import { LOCAL_SESSION_COOKIE } from "@/lib/session"
+import { moveGuestToAccount } from "@/lib/owner-move"
+import { LOCAL_SESSION_COOKIE, LOCAL_SIGNIN_COOKIE } from "@/lib/session"
 import { FAKE_PERSON, startFakeGoogle } from "../../scripts/fake-google.mjs"
-import { context, OTHER_VISITOR, request, saveReminder, setUpTestDatabase, TEST_VISITOR, visitorCookie } from "./helpers"
+import { context, nextYear, OTHER_VISITOR, request, saveReminder, setUpTestDatabase, TEST_VISITOR, visitorCookie } from "./helpers"
 
 setUpTestDatabase()
 
@@ -146,6 +150,71 @@ describe("a sign-in that isn't right is refused, and nothing moves", () => {
   ])("%s", async (_, claims) => {
     const mine = await saveReminder()
     await refused(await signInWithGoogle({ claims }), mine)
+  })
+})
+
+test("a sign-in that fails after Google's answer still clears the sign-in cookie, sets no session, and says it failed", async () => {
+  const mine = await saveReminder()
+  const failing = vi.spyOn(db, "$transaction").mockRejectedValueOnce(new Error("The database is unavailable"))
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined)
+  try {
+    const done = await signInWithGoogle()
+
+    expect(failing).toHaveBeenCalledTimes(1)
+    expect(done.status).toBe(307)
+    expect(new URL(done.headers.get("location")!).search).toBe("?signin=failed")
+    expect(sessionFrom(done)).toBeUndefined()
+    expect(done.headers.getSetCookie().some((set) => set.startsWith(`${LOCAL_SIGNIN_COOKIE}=;`) && /Max-Age=0/i.test(set))).toBe(true)
+    expect(await ownerOf(mine.id)).toBe(TEST_VISITOR)
+  } finally {
+    failing.mockRestore()
+    quiet.mockRestore()
+  }
+})
+
+describe("a visitor cookie holding an account's id is never that account", () => {
+  const ACCOUNT = "44444444-4444-4444-8444-444444444444"
+  const forged = visitorCookie(ACCOUNT)
+
+  async function anAccountWithThings() {
+    await db.user.create({ data: { id: ACCOUNT, googleSub: "someone-else", email: "someone@example.com" } })
+    const reminder = await saveReminder({ title: "Their reminder", userId: ACCOUNT })
+    await db.pushSubscription.create({ data: { ownerId: ACCOUNT, endpoint: "http://127.0.0.1:3311/push/theirs", p256dh: "key", auth: "auth" } })
+    return reminder
+  }
+
+  test("it reads, makes and changes nothing: every route turns it away", async () => {
+    const theirs = await anAccountWithThings()
+
+    expect((await week(request("GET", "/api/week?timezone=Africa/Lagos", undefined, { cookie: forged }))).status).toBe(401)
+    expect((await create(request("POST", "/api/reminders", { title: "x", due_at: `${nextYear}-03-10T09:00:00+01:00`, timezone: "Africa/Lagos" }, { cookie: forged }))).status).toBe(401)
+    expect((await PATCH(request("PATCH", `/api/reminders/${theirs.id}`, { title: "Mine now" }, { cookie: forged }), context(theirs.id))).status).toBe(401)
+    expect((await DELETE(request("DELETE", `/api/reminders/${theirs.id}`, undefined, { cookie: forged }), context(theirs.id))).status).toBe(401)
+    expect((await unsubscribe(request("DELETE", "/api/push/subscriptions", { endpoint: "http://127.0.0.1:3311/push/theirs" }, { cookie: forged }))).status).toBe(401)
+    expect(await db.reminder.findUniqueOrThrow({ where: { id: theirs.id } })).toMatchObject({ title: "Their reminder", userId: ACCOUNT })
+    expect(await db.pushSubscription.count({ where: { ownerId: ACCOUNT } })).toBe(1)
+  })
+
+  test("signing in with it moves none of that account's reminders or subscriptions", async () => {
+    const theirs = await anAccountWithThings()
+
+    const done = await signInWithGoogle({ visitor: ACCOUNT })
+
+    expect(sessionFrom(done)).toBeDefined()
+    const me = await db.user.findUniqueOrThrow({ where: { googleSub: FAKE_PERSON.sub } })
+    expect(me.id).not.toBe(ACCOUNT)
+    expect(await ownerOf(theirs.id)).toBe(ACCOUNT)
+    expect(await db.pushSubscription.findMany({ select: { ownerId: true } })).toEqual([{ ownerId: ACCOUNT }])
+  })
+
+  test("moving a guest whose id is an account's moves nothing, even when asked directly", async () => {
+    const theirs = await anAccountWithThings()
+    const other = await db.user.create({ data: { googleSub: "another", email: "another@example.com" } })
+
+    await db.$transaction((tx) => moveGuestToAccount(tx, ACCOUNT, other.id))
+
+    expect(await ownerOf(theirs.id)).toBe(ACCOUNT)
+    expect(await db.pushSubscription.count({ where: { ownerId: ACCOUNT } })).toBe(1)
   })
 })
 
