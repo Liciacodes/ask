@@ -45,3 +45,45 @@ test("a sign-in that failed says so once, and the address loses ?signin=failed",
   await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
   await expect(page.getByText("Couldn't sign in with Google")).toHaveCount(0)
 })
+
+test("when Ask can't check who's signed in, it says so with Try again, never Sign in", async ({ page }) => {
+  let answers = 0
+  await page.route("**/api/auth/me", async (route) => {
+    answers++
+    if (answers === 1) return route.fulfill({ status: 500, json: { error: "Database unavailable" } })
+    await route.fulfill({ json: { user: ada } })
+  })
+  await goHome(page)
+
+  await expect(page.getByRole("status").filter({ hasText: "Ask couldn't check whether you're signed in." })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Sign in with Google" })).toHaveCount(0)
+
+  await page.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByText("Ada Lovelace")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0)
+})
+
+test("a sign-out that fails says so, stays signed in without reloading, and Sign out tries again", async ({ page }) => {
+  let me: typeof ada | null = ada
+  await fakeMe(page, () => me)
+  let attempts = 0
+  await page.route("**/api/auth/signout", async (route) => {
+    attempts++
+    if (attempts === 1) return route.fulfill({ status: 500 })
+    me = null
+    await route.fulfill({ status: 204 })
+  })
+  await goHome(page)
+  // Gone after a reload: it shows whether the page reloaded.
+  await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true))
+
+  await page.getByRole("button", { name: "Sign out" }).click()
+
+  await expect(page.getByRole("alert").filter({ hasText: "Ask couldn't sign you out. Try again." })).toBeVisible()
+  await expect(page.getByText("Ada Lovelace")).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true)
+
+  await page.getByRole("button", { name: "Sign out" }).click()
+  await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
+  expect(attempts).toBe(2)
+})
