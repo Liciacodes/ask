@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { fakeAgent, proposes, turn } from "./fake-agent"
-import { bar, fakeMove, fakeSave, goHome, openForm, reminder, status, title } from "./helpers"
+import { bar, fakeMove, fakeSave, goHome, openForm, reminder, segment, status, title } from "./helpers"
 
 // A note on a reminder, and a card opened from the week in the same form, to edit.
 
@@ -99,6 +99,27 @@ test("a click opens a card in the form, filled in, and Save changes saves what c
   await expect(thursday(page).getByRole("option", { name: /^Dentist check-up/ })).toHaveAttribute("data-newest", "")
   // The time didn't change, so it isn't sent.
   expect(requests).toEqual([{ id: dentist.id, title: "Dentist check-up", description: "Bring the forms", category: "health" }])
+})
+
+test("an edit sends the time only when the date or time fields changed, even for a time with seconds", async ({ page }) => {
+  // Due at 09:00:30: the fields show 09:00, which isn't the same instant, but the person didn't change it.
+  const withSeconds = reminder("Dentist", "2026-11-19T08:00:30.000Z", { category: "health" })
+  const requests = await fakeMove(page, [withSeconds])
+  await goHome(page, [withSeconds])
+
+  await dentistCard(page).click()
+  await title(page).fill("Dentist check-up")
+  await title(page).press("Enter")
+  await expect(status(page)).toContainText("Changed Dentist check-up")
+  expect(requests).toEqual([{ id: withSeconds.id, title: "Dentist check-up", description: "", category: "health" }])
+
+  // Changing the hour sends the new time.
+  await thursday(page).getByRole("option", { name: /^Dentist check-up/ }).click()
+  await segment(page, "Time", "hour").click()
+  await page.keyboard.type("11")
+  await title(page).press("Enter")
+  await expect(status(page)).toContainText("now Thu 19 Nov, 11:00")
+  expect(requests[1]).toMatchObject({ id: withSeconds.id, due_at: "2026-11-19T10:00:00.000Z", timezone: "Africa/Lagos" })
 })
 
 test("Enter opens a focused card, Esc closes it back to the card, and Space still picks it up", async ({ page }) => {
