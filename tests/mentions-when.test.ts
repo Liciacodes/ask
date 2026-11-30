@@ -34,6 +34,18 @@ describe("a message that says when", () => {
     "stretch in an hour",
     "take the cake out in half an hour",
     "follow up in a few days",
+    "call Ada in a couple of hours",
+    // Numbers in words, teens, tens and compounds
+    "stretch in one hour",
+    "check the bread in eleven minutes",
+    "water the plants in thirteen days",
+    "leave in nineteen minutes",
+    "move the car in twenty-five minutes",
+    "move the car in twenty five minutes",
+    "pick up the laundry in forty five minutes",
+    "call back in fifty-nine minutes",
+    "rest in ninety minutes",
+    "renew it in eleven weeks",
   ])("“%s”", (said) => {
     expect(mentionsWhen(said)).toBe(true)
   })
@@ -49,6 +61,9 @@ describe("a message that doesn't", () => {
     "I may go",
     "I have 2 cats",
     "remind me to call Ada",
+    "I'm in twenty",
+    "in seventy shades of grey",
+    "in eleven languages",
     "",
   ])("“%s”", (said) => {
     expect(mentionsWhen(said)).toBe(false)
