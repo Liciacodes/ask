@@ -5,6 +5,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import type { ReminderJson } from "@/lib/reminders"
 import { commands, type Command } from "./commands"
 import { Conversation, wording } from "./conversation"
+import { Notes } from "./notes"
 import { AskIcon, BellIcon, SparkleIcon } from "./icons"
 import { ASK, commandBar, createCommandBarController } from "./primitive"
 import { ReminderForm } from "./reminder-form"
@@ -40,6 +41,11 @@ const hints = {
   reminder: [
     [["↵"], "save"],
     [["tab"], "next field"],
+    [["esc"], "back"],
+  ],
+  notes: [
+    [["↑", "↓"], "move"],
+    [["↵"], "open"],
     [["esc"], "back"],
   ],
 } satisfies Record<string, Hint[]>
@@ -81,6 +87,8 @@ type CommandBarProps = {
   onReminderChanged?: (reminder: ReminderJson) => void
   // ...or deleted for good from the same form.
   onReminderDeleted?: (reminder: ReminderJson) => void
+  // A reminder chosen in Show notes: the page shows its week. The bar opens it to edit when it can be edited.
+  onNoteChosen?: (reminder: ReminderJson) => void
   // `edit(reminder)` opens the bar straight to the form, filled in with that reminder.
   ref?: Ref<CommandBarHandle>
   children?: ReactNode
@@ -100,6 +108,7 @@ function CommandBar({
   dashedHint,
   onReminderChanged = ignore,
   onReminderDeleted = ignore,
+  onNoteChosen = ignore,
   ref,
   children,
   className,
@@ -117,9 +126,12 @@ function CommandBar({
   // session open now.
   const [formSession, setFormSession] = useState(0)
   const liveSession = useRef(0)
-  const startFormSession = () => {
+  // Add note opens the form at its Note field; everything else at the title.
+  const [firstField, setFirstField] = useState<"title" | "note">("title")
+  const startFormSession = (field: "title" | "note" = "title") => {
     liveSession.current += 1
     setFormSession(liveSession.current)
+    setFirstField(field)
   }
   useImperativeHandle(ref, () => ({
     edit: (reminder) => {
@@ -191,6 +203,12 @@ function CommandBar({
           swapTo("list")
           return
         }
+        // Esc in Show notes goes back to the menu, once the search is clear.
+        if (view === "notes" && details.reason === "escape-key") {
+          details.cancel()
+          swapTo("list")
+          return
+        }
         // Esc answers a waiting card with no, stops a reply still arriving, and otherwise goes back to the list.
         if (view === "conversation" && details.reason === "escape-key") {
           details.cancel()
@@ -205,10 +223,16 @@ function CommandBar({
         if (root.current?.dataset.closing !== "saved") jumpTo("list")
       }}
       onChoose={(value, details) => {
-        if (value === "create-reminder") {
+        if (value === "create-reminder" || value === "add-note") {
           details.cancel()
-          startFormSession()
+          setEditing(null)
+          startFormSession(value === "add-note" ? "note" : "title")
           swapTo("reminder")
+          return
+        }
+        if (value === "show-notes") {
+          details.cancel()
+          swapTo("notes")
           return
         }
         const command = commands.find((item) => item.value === value)
@@ -279,6 +303,22 @@ function CommandBar({
             </>
           ) : view === "conversation" ? (
             <Conversation agent={agent} />
+          ) : view === "notes" ? (
+            <Notes
+              onChoose={(reminder) => {
+                onNoteChosen(reminder)
+                // Only a reminder still waiting can be edited; one already sent or not is shown in its week.
+                if (reminder.status !== "pending") return bar.close()
+                setEditing(reminder)
+                startFormSession()
+                swapTo("reminder")
+              }}
+              onAddNote={() => {
+                setEditing(null)
+                startFormSession("note")
+                swapTo("reminder")
+              }}
+            />
           ) : (
             <>
               <div className={fieldRow}>
@@ -288,6 +328,7 @@ function CommandBar({
               <ReminderForm
                 key={`${formSession}-${editing?.id ?? "new"}`}
                 editing={editing ?? undefined}
+                firstField={firstField}
                 onSaved={(reminder) => {
                   // From a session that has ended: the week shows the save, with no flight, and the bar stays as
                   // it is now.

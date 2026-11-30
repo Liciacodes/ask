@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { fakeSave, goHome, openForm, reminder, status } from "./helpers"
+import { fakeSave, fakeWeeks, goHome, openForm, reminder, status, week } from "./helpers"
 
 test.use({ timezoneId: "Africa/Lagos", locale: "en-GB" })
 
@@ -178,9 +178,15 @@ test("a reminder saved for this week appears in its day, in time order", async (
   await expect(page.getByText("Nothing due this week")).toHaveCount(0)
 })
 
-test("a reminder saved for another week doesn't appear, and the status says when it's due", async ({ page }) => {
-  await fakeSave(page)
-  await goHome(page, [reminder("Gym", "2026-11-18T07:00:00Z")])
+test("a reminder saved for another week shows that week, ringed, and the status says when it's due", async ({ page }) => {
+  const reminders = [reminder("Gym", "2026-11-18T07:00:00Z")]
+  await fakeSave(page, async (route, sent) => {
+    const made = reminder(sent.title, sent.due_at, { timezone: sent.timezone, category: sent.category })
+    reminders.push(made)
+    await route.fulfill({ status: 201, json: made })
+  })
+  await fakeWeeks(page, reminders)
+  await goHome(page, "already faked")
 
   await openForm(page)
   await page.keyboard.type("Dentist")
@@ -189,8 +195,10 @@ test("a reminder saved for another week doesn't appear, and the status says when
   await page.keyboard.press("Enter")
 
   await expect(status(page)).toHaveText("Saved Dentist for Wed 2 Dec, 11:00")
-  await expect(page.getByRole("list", { name: "Days this week" }).getByText("Dentist")).toHaveCount(0)
-  await expectCards(day(page, "Wednesday 18 November"), [["08:00", "Gym"]])
+  await expect(week(page)).toHaveAccessibleName(/^Week of 30 Nov\s*–\s*6 Dec$/)
+  await expectCards(day(page, "Wednesday 2 December"), [["11:00", "Dentist"]])
+  await expect(day(page, "Wednesday 2 December").getByRole("option")).toHaveAttribute("data-newest")
+  await expect(page.getByRole("list", { name: "Days this week" }).getByText("Gym")).toHaveCount(0)
 })
 
 test("on a phone, the days stack and nothing scrolls sideways", async ({ page }) => {

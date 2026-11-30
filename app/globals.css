@@ -253,8 +253,16 @@
   }
 }
 
-/* A card in a narrow lane gives up its icon so its words keep their room; in a very narrow one, only the icon is
-   left. The card's name always has the rest. */
+/* A card in a narrow lane keeps its title and its whole time. Side by side with another, its clock, note icon and
+   category icon step aside, its side padding slims, the time never shrinks, and the title is cut with "…". Three or
+   more to a lane leaves room for the time alone, on two lines if it must ("2:57 / PM"), with less padding still; the
+   title shows on hover, and the card's name always has the rest. On a phone the cards are a list, full width. */
+@container (width < 120px) {
+  :is([data-card-clock], [data-note-icon]) {
+    display: none !important;
+  }
+}
+
 @container (width < 96px) {
   [data-card-icon] {
     display: none;
@@ -262,13 +270,26 @@
 }
 
 @container (width < 44px) {
-  [data-card-icon] {
-    display: grid;
-    margin-inline: auto;
+  [data-card-title-row] {
+    display: none;
   }
 
-  [data-card-words] {
-    display: none;
+  /* Plain text, not a flex row, so the time itself can break at its space. */
+  [data-card-time-row] {
+    display: block;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@media (width >= 48rem) {
+  :is([data-slot="week-board-card"], [data-dashed])[data-shared] {
+    padding-inline: 6px;
+  }
+
+  :is([data-slot="week-board-card"], [data-dashed])[data-crowded] {
+    padding-inline: 4px;
   }
 }
 

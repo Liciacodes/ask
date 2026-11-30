@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { did, fakeAgent, proposes, says, turn } from "./fake-agent"
-import { bar, fakeMe, fakeSave, goHome, openBar, openForm, reminder, status, title } from "./helpers"
+import { bar, fakeMe, fakeSave, fakeWeeks, goHome, openBar, openForm, reminder, status, title } from "./helpers"
 
 // Every word on the main screens, light and dark, reads at 4.5:1 against what's behind it, large text too; only
 // graphics, like icons, need just 3:1. Measured from the colours the browser paints.
@@ -308,6 +308,55 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectReadable(page)
       })
     }
+
+    test("another week, with its This week button and arrows, and three cards crowded into one hour", async ({ page }) => {
+      await fakeWeeks(page, [
+        reminder("Gym", "2026-11-26T11:57:00.000Z", { category: "exercise" }),
+        reminder("Call Dad", "2026-11-26T12:10:00.000Z", { category: "call", status: "sent", sent_at: "2026-11-26T12:10:01.000Z" }),
+        reminder("Lunch with Ada", "2026-11-26T12:30:00.000Z", { category: "food" }),
+        reminder("Dentist", "2026-11-27T08:00:00.000Z", { category: "health" }),
+        reminder("Invoice", "2026-11-27T08:00:00.000Z", { category: "work" }),
+      ])
+      await goHome(page, "already faked")
+      await page.getByRole("button", { name: "Next week" }).click()
+      await expect(page.locator("[data-crowded]")).toHaveCount(3)
+
+      // Proves This week's words and the crowded cards' times are among those measured.
+      expect(await page.getByRole("button", { name: "This week", exact: true }).getByText("This week").count()).toBe(1)
+      expect(await page.locator("[data-crowded] time").count()).toBe(3)
+      await expectReadable(page)
+    })
+
+    test("Show notes, with a row chosen", async ({ page }) => {
+      await page.route("**/api/notes", (route) =>
+        route.fulfill({
+          json: {
+            reminders: [
+              reminder("Dentist", "2026-11-26T08:00:00.000Z", { category: "health", description: "Bring the forms" }),
+              reminder("Call Dad", "2026-12-03T17:30:00.000Z", { category: "call", description: "Ask about the garden", status: "failed" }),
+            ],
+          },
+        })
+      )
+      await goHome(page)
+      await openBar(page)
+      await page.keyboard.type("show notes")
+      await page.keyboard.press("Enter")
+
+      await expect(bar(page).getByRole("option", { selected: true })).toContainText("Dentist")
+      await expectReadable(page)
+    })
+
+    test("Show notes with none yet", async ({ page }) => {
+      await page.route("**/api/notes", (route) => route.fulfill({ json: { reminders: [] } }))
+      await goHome(page)
+      await openBar(page)
+      await page.keyboard.type("show notes")
+      await page.keyboard.press("Enter")
+
+      await expect(bar(page).getByText("No reminders have notes yet.")).toBeVisible()
+      await expectReadable(page)
+    })
 
     test("the week when it can't load", async ({ page }) => {
       await page.route("**/api/week?*", (route) => route.fulfill({ status: 500, json: { error: "Database unavailable" } }))

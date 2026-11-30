@@ -10,32 +10,39 @@ type Moved = { ok: true; reminder: ReminderJson } | { ok: false; reason: string 
 
 const UNREACHABLE = "Ask couldn't reach the server. Check your connection and try again."
 
+// One value for a week still loading, so effects that watch the state don't run on every render.
+const LOADING: WeekState = { status: "loading" }
+
 // The server's reason for a refusal: a field's problem, like "Pick a time in the future", or its error.
 function reasonIn(body: unknown) {
   const { issues, error } = (body ?? {}) as { issues?: { message: string }[]; error?: string }
   return issues?.[0]?.message ?? error ?? "Ask couldn't move this reminder. Try again."
 }
 
-// `weekStart` is the first day shown: when the clock moves into a new week, that week's reminders load.
+// The reminders of the week shown, `weekStart` its Monday: this week, another the person went to, or a new week
+// the clock has moved into. Each week's answer is kept with the week it's for, and the reminders shown are only
+// ever the shown week's: until its own answer comes, it's loading, so a fast click never shows another week's.
 function useWeek(timezone: string | null, weekStart: string | null) {
-  const [state, setState] = useState<WeekState>({ status: "loading" })
+  const [loaded, setLoaded] = useState<{ week: string | null; state: WeekState }>({ week: null, state: { status: "loading" } })
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set())
+  const state: WeekState = loaded.week === weekStart ? loaded.state : LOADING
 
   useEffect(() => {
     if (!timezone) return
     const request = new AbortController()
-    fetch(`/api/week?timezone=${encodeURIComponent(timezone)}`, { signal: request.signal })
+    const date = weekStart ? `&date=${weekStart}` : ""
+    fetch(`/api/week?timezone=${encodeURIComponent(timezone)}${date}`, { signal: request.signal })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
-      .then((body: { reminders: ReminderJson[] }) => setState({ status: "ready", reminders: body.reminders }))
+      .then((body: { reminders: ReminderJson[] }) => setLoaded({ week: weekStart, state: { status: "ready", reminders: body.reminders } }))
       .catch(() => {
-        if (!request.signal.aborted) setState({ status: "error" })
+        if (!request.signal.aborted) setLoaded({ week: weekStart, state: { status: "error" } })
       })
     return () => request.abort()
   }, [timezone, weekStart, attempt])
 
   const retry = () => {
-    setState({ status: "loading" })
+    setLoaded((current) => ({ ...current, state: { status: "loading" } }))
     setAttempt((count) => count + 1)
   }
 
@@ -43,10 +50,10 @@ function useWeek(timezone: string | null, weekStart: string | null) {
   // Before the week has loaded there's nothing to change, so the week loads again and arrives with it.
   const put = (reminder: ReminderJson, inWeek: boolean) => {
     if (state.status !== "ready") return retry()
-    setState((current) => {
-      if (current.status !== "ready") return current
-      const others = current.reminders.filter((other) => other.id !== reminder.id)
-      return { status: "ready", reminders: inWeek ? [...others, reminder] : others }
+    setLoaded((current) => {
+      if (current.week !== weekStart || current.state.status !== "ready") return current
+      const others = current.state.reminders.filter((other) => other.id !== reminder.id)
+      return { week: current.week, state: { status: "ready", reminders: inWeek ? [...others, reminder] : others } }
     })
   }
 

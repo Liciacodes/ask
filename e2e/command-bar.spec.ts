@@ -104,6 +104,14 @@ test("asking isn't offered until you type something, and spaces don't count", as
   await expectHighlighted(page, commands(page).first())
 })
 
+test("the menu has four commands, and no Add Event", async ({ page }) => {
+  await openBar(page)
+
+  const names = ["Create reminder", "Add note", "Show this week", "Show notes"]
+  await expect(commands(page)).toHaveCount(names.length)
+  for (const [i, name] of names.entries()) await expect(commands(page).nth(i)).toHaveAccessibleName(name)
+})
+
 test("Enter chooses the highlighted command, closes the bar and puts focus back", async ({ page }) => {
   const field = await addTextField(page)
   await field.click()
@@ -111,10 +119,12 @@ test("Enter chooses the highlighted command, closes the bar and puts focus back"
 
   await openBar(page)
   await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowDown")
+  await expectHighlighted(page, command(page, "Show this week"))
   await page.keyboard.press("Enter")
 
   await expect(bar(page)).toBeHidden()
-  await expect(status(page)).toHaveText("You chose Add note")
+  await expect(status(page)).toBeEmpty()
   await expect(field).toBeFocused()
 })
 

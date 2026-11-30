@@ -22,6 +22,25 @@ async function fakeWeek(page: Page, reminders: ReminderJson[] = []) {
   await page.route("**/api/week?*", (route) => route.fulfill({ json: { timezone: "Africa/Lagos", reminders } }))
 }
 
+const DAY = 24 * 60 * 60 * 1000
+
+// Answers GET /api/week as the server does, by week: each `date` (the Monday the page asks for) gets only the
+// reminders due that Monday to Sunday in Lagos, UTC+1 all year. `reminders` may grow as the test goes on.
+// `hold` can keep an answer back, to answer out of order. Returns the Mondays asked for, in order.
+async function fakeWeeks(page: Page, reminders: ReminderJson[], hold?: (date: string) => Promise<void>) {
+  const asked: string[] = []
+  await page.route("**/api/week?*", async (route) => {
+    const date = new URL(route.request().url()).searchParams.get("date")!
+    asked.push(date)
+    await hold?.(date)
+    const from = Date.parse(`${date}T00:00:00+01:00`)
+    const mine = reminders.filter((one) => Date.parse(one.due_at) >= from && Date.parse(one.due_at) < from + 7 * DAY)
+    // A request the page gave up on (it went to another week) can't be answered.
+    await route.fulfill({ json: { timezone: "Africa/Lagos", reminders: mine } }).catch(() => {})
+  })
+  return asked
+}
+
 type Sent = { title: string; description: string; due_at: string; timezone: string; category: Category }
 
 // Answers POST /api/reminders in the browser, so no test writes to a database.
@@ -92,7 +111,9 @@ const search = (page: Page) => page.getByRole("combobox", { name: "Type a comman
 // The bar's own options: the week's cards are options too.
 const commands = (page: Page) => bar(page).getByRole("option")
 const command = (page: Page, name: string) => bar(page).getByRole("option", { name, exact: true })
-const status = (page: Page) => page.getByRole("region", { name: "This week" }).getByRole("status")
+// The week's section is named for the week it shows: "This week, …", or "Week of …" for another.
+const week = (page: Page) => page.getByRole("region", { name: /^(This week|Week of)/ })
+const status = (page: Page) => week(page).getByRole("status")
 
 async function addTextField(page: Page) {
   await page.evaluate(() => {
@@ -139,6 +160,7 @@ export {
   fakeMove,
   fakeSave,
   fakeWeek,
+  fakeWeeks,
   goHome,
   openBar,
   openForm,
@@ -149,6 +171,7 @@ export {
   segment,
   status,
   title,
+  week,
   type Move,
   type Sent,
 }

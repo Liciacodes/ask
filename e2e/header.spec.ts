@@ -37,6 +37,10 @@ test("Ask anything opens the bar with a pointer, and closing it puts focus back 
 test("from the keyboard, Tab reaches Ask anything and Enter opens the bar; Ctrl+K still opens it too", async ({ page }) => {
   await goHome(page)
 
+  // Left to right: the week's arrows, then Ask anything.
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Previous week" })).toBeFocused()
+  await page.keyboard.press("Tab")
   await page.keyboard.press("Tab")
   await expect(askButton(page)).toBeFocused()
   await page.keyboard.press("Enter")

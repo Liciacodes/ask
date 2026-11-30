@@ -70,13 +70,13 @@ function DashedFace({ title, category, time }: { title: string; category: Catego
   return (
     <>
       <span data-card-words="" className={cardWords}>
-        <span className={titleRow}>
+        <span data-card-title-row="" className={titleRow}>
           <CategoryDot category={category} />
           <span className={cardTitle}>{title}</span>
         </span>
-        <span className={timeRow}>
-          <ClockIcon className="shrink-0" />
-          {time}
+        <span data-card-time-row="" className={timeRow}>
+          <ClockIcon data-card-clock="" className="shrink-0" />
+          <span className="shrink-0">{time}</span>
           <span className={pills.unsaved}>Not saved</span>
         </span>
       </span>
@@ -283,7 +283,7 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
           same days stack, each with its cards in a list. */}
       <div
         style={at({ "--grid": `${gridHeight(hours)}px` })}
-        className="mt-5 rounded-4xl bg-surface p-3 shadow-board md:grid md:grid-cols-[64px_minmax(0,1fr)] md:pb-5"
+        className="mt-5 overflow-x-clip rounded-4xl bg-surface p-3 shadow-board md:grid md:grid-cols-[64px_minmax(0,1fr)] md:pb-5"
       >
         <div aria-hidden="true" className="relative hidden md:block">
           {hourLabels(hours).map((hour) => (
@@ -355,6 +355,8 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
                               ref={dashedEl}
                               aria-hidden="true"
                               data-dashed=""
+                              data-shared={spot.lanes >= 2 ? "" : undefined}
+                              data-crowded={spot.lanes >= 3 ? "" : undefined}
                               style={spotAt(spot)}
                               className={`@container pointer-events-none relative flex min-h-12 items-center gap-2 md:absolute md:top-(--top) md:left-(--left) md:h-12 md:w-(--width) ${dashedCard}`}
                             >
@@ -371,19 +373,24 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
                             data-newest={newest === reminder.id ? "" : undefined}
                             data-replaced={dashed?.replaces === reminder.id ? "" : undefined}
                             data-dimming={shownDashed?.replaces === reminder.id ? "" : undefined}
+                            // Three or more to a lane leaves room for the time only: the title shows on hover, and
+                            // screen readers hear it all in the card's name.
+                            data-shared={spot.lanes >= 2 ? "" : undefined}
+                            data-crowded={spot.lanes >= 3 ? "" : undefined}
+                            title={spot.lanes >= 3 ? reminder.title : undefined}
                             aria-label={cardName(reminder, timezone)}
                             aria-describedby={locked(reminder.id) ? undefined : moveHint}
                             style={spotAt(spot)}
                             className={`@container relative flex min-h-12 items-center gap-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent md:absolute md:top-(--top) md:left-(--left) md:h-12 md:w-(--width) ${savedCard}`}
                           >
                             <span data-card-words="" className={cardWords}>
-                              <span className={titleRow}>
+                              <span data-card-title-row="" className={titleRow}>
                                 <CategoryDot category={reminder.category} />
                                 <span className={cardTitle}>{reminder.title}</span>
                               </span>
-                              <span className={timeRow}>
-                                <ClockIcon className="shrink-0" />
-                                <time dateTime={reminder.due_at}>{timeOf(reminder, timezone)}</time>
+                              <span data-card-time-row="" className={timeRow}>
+                                <ClockIcon data-card-clock="" className="shrink-0" />
+                                <time dateTime={reminder.due_at} className="shrink-0">{timeOf(reminder, timezone)}</time>
                                 {reminder.status === "sent" && <span className={pills.sent}>Sent</span>}
                                 {reminder.status === "failed" && <span className={pills.failed}>Not sent</span>}
                                 {/* A grid card has no room for its note: an icon says there is one, and shows it on hover.
