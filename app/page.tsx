@@ -10,6 +10,7 @@ import { SparkleIcon } from "@/components/command-bar/icons";
 import type { Command } from "@/components/command-bar/commands";
 import type { Done, Proposal } from "@/components/command-bar/use-agent";
 import { cardRects, playArrival, playFadeIn } from "@/components/week/arrival";
+import { useMinuteClock } from "@/components/week/clock";
 import { localWhen, weekDays, whenOf, type Day } from "@/components/week/days";
 import { useWeek } from "@/components/week/use-week";
 import { Week, WeekNote, type Dashed } from "@/components/week/week";
@@ -77,8 +78,11 @@ export default function Home() {
   const [outcome, setOutcome] = useState<Outcome>(null);
   const here = useSyncExternalStore(neverChanges, readBrowser, nothingOnServer);
   const timezone = here?.timezone ?? null;
-  const week = here ? weekDays(here.now, here.timezone) : null;
-  const { state, retry, put, move, saving } = useWeek(timezone);
+  // One clock for the whole week: today's column and the now line move to a new day together, and a new week loads
+  // its reminders.
+  const now = useMinuteClock(here?.now ?? null);
+  const week = here && now ? weekDays(now, here.timezone) : null;
+  const { state, retry, put, move, saving } = useWeek(timezone, week?.days[0].key ?? null);
   const [newest, setNewest] = useState<string | null>(null);
   const weekList = useRef<HTMLOListElement>(null);
   const commandBar = useRef<CommandBarHandle>(null);
@@ -124,7 +128,9 @@ export default function Home() {
           const flies = inThisWeek(saved);
           if (flies && weekList.current) {
             stopArrival.current?.();
-            arriving.current = { id: saved.id, from, before: cardRects(weekList.current) };
+            // From the bar's card, or, for a save that finished after its form closed, a fade in place.
+            if (from) arriving.current = { id: saved.id, from, before: cardRects(weekList.current) };
+            else fading.current = saved.id;
           }
           // The save answer arrives outside any key or click, so React would render it a frame or more later.
           // Render now, so the card flies in the same moment the bar starts to fade.
@@ -234,6 +240,7 @@ export default function Home() {
             <Week
               ref={weekList}
               days={week.days}
+              now={now!}
               timezone={timezone}
               state={state}
               newest={newest}

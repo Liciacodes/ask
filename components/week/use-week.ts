@@ -16,7 +16,8 @@ function reasonIn(body: unknown) {
   return issues?.[0]?.message ?? error ?? "Ask couldn't move this reminder. Try again."
 }
 
-function useWeek(timezone: string | null) {
+// `weekStart` is the first day shown: when the clock moves into a new week, that week's reminders load.
+function useWeek(timezone: string | null, weekStart: string | null) {
   const [state, setState] = useState<WeekState>({ status: "loading" })
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set())
@@ -31,7 +32,7 @@ function useWeek(timezone: string | null) {
         if (!request.signal.aborted) setState({ status: "error" })
       })
     return () => request.abort()
-  }, [timezone, attempt])
+  }, [timezone, weekStart, attempt])
 
   const retry = () => {
     setState({ status: "loading" })

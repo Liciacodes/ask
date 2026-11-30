@@ -66,8 +66,9 @@ function conversationHints(agent: Agent, dashedHint: string | undefined): Hint[]
 }
 
 type CommandBarProps = {
-  // `from` is where the bar's card was on screen, for the saved reminder to fly from.
-  onReminderSaved?: (reminder: ReminderJson, from: DOMRect) => void
+  // `from` is where the bar's card was on screen, for the saved reminder to fly from. Null for a save that finished
+  // after its form closed: then there's nothing to fly from.
+  onReminderSaved?: (reminder: ReminderJson, from: DOMRect | null) => void
   // An action you approved in a conversation, once the server has carried it out.
   onAgentDone?: (done: Done) => void
   onChoose?: (command: Command) => void
@@ -110,6 +111,16 @@ function CommandBar({
   // The reminder the form is editing, if it was opened from the week. The ref is read as the bar opens.
   const [editing, setEditing] = useState<ReminderJson | null>(null)
   const toEdit = useRef<ReminderJson | null>(null)
+  // Each time the form opens is a session of its own. A save or delete belongs to the session that started it: when
+  // it finishes after that session ended (the bar closed, or another form opened), it still reaches the week, but
+  // it never closes the bar on a later session. The state is the number the form's callbacks keep; the ref is the
+  // session open now.
+  const [formSession, setFormSession] = useState(0)
+  const liveSession = useRef(0)
+  const startFormSession = () => {
+    liveSession.current += 1
+    setFormSession(liveSession.current)
+  }
   useImperativeHandle(ref, () => ({
     edit: (reminder) => {
       toEdit.current = reminder
@@ -167,6 +178,7 @@ function CommandBar({
           delete root.current?.dataset.closing
           agent.reset()
           // Opened from a card in the week: straight to the form, filled in.
+          startFormSession()
           setEditing(toEdit.current)
           jumpTo(toEdit.current ? "reminder" : "list")
           toEdit.current = null
@@ -195,6 +207,7 @@ function CommandBar({
       onChoose={(value, details) => {
         if (value === "create-reminder") {
           details.cancel()
+          startFormSession()
           swapTo("reminder")
           return
         }
@@ -273,9 +286,16 @@ function CommandBar({
                 <p className="text-[17px] font-semibold">{editing ? "Edit reminder" : "New reminder"}</p>
               </div>
               <ReminderForm
-                key={editing?.id ?? "new"}
+                key={`${formSession}-${editing?.id ?? "new"}`}
                 editing={editing ?? undefined}
                 onSaved={(reminder) => {
+                  // From a session that has ended: the week shows the save, with no flight, and the bar stays as
+                  // it is now.
+                  if (formSession !== liveSession.current) {
+                    if (editing) onReminderChanged(reminder)
+                    else onReminderSaved?.(reminder, null)
+                    return
+                  }
                   const from = paper.current!.getBoundingClientRect()
                   if (root.current) root.current.dataset.closing = "saved"
                   if (editing) onReminderChanged(reminder)
@@ -283,6 +303,7 @@ function CommandBar({
                   bar.close()
                 }}
                 onDeleted={(reminder) => {
+                  if (formSession !== liveSession.current) return onReminderDeleted(reminder)
                   if (root.current) root.current.dataset.closing = "saved"
                   onReminderDeleted(reminder)
                   bar.close()
