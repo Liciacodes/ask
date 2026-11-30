@@ -45,7 +45,21 @@ const reminderChanges = z
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, "Send at least one field to change")
 
-const weekQuery = z.object({ timezone })
+// How far back or ahead a week can be asked for.
+const WEEKS_REACH_YEARS = 5
+
+// Any day of the week to show, as YYYY-MM-DD on the person's clock. Left out, it's this week.
+const weekDate = z.iso
+  .date({ error: "Use a date like 2026-11-30" })
+  .refine((date) => {
+    // Not a date at all is the date check's to say, once.
+    if (!/^\d{4}-/.test(date)) return true
+    const year = Number(date.slice(0, 4))
+    const now = new Date().getUTCFullYear()
+    return year >= now - WEEKS_REACH_YEARS && year <= now + WEEKS_REACH_YEARS
+  }, `Pick a week within ${WEEKS_REACH_YEARS} years of now`)
+
+const weekQuery = z.object({ timezone, date: weekDate.optional() })
 
 function toJson(reminder: Reminder) {
   return {

@@ -63,4 +63,14 @@ function remindersDue(userId: string, from: Date, to: Date, { includeCancelled =
   })
 }
 
-export { createReminder, deleteReminder, findReminder, remindersDue, updateReminder }
+// The owner's reminders with a note, latest made first, for the bar's Show notes. Cancelled ones are left out: the
+// week doesn't show them, so choosing one couldn't open it.
+function remindersWithNotes(userId: string, limit = 100) {
+  return db.reminder.findMany({
+    where: { userId, description: { not: null }, status: { not: "cancelled" } },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: limit,
+  })
+}
+
+export { createReminder, deleteReminder, findReminder, remindersDue, remindersWithNotes, updateReminder }
