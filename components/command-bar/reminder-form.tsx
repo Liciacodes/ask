@@ -51,9 +51,15 @@ const error = "mt-1.5 text-[13px] font-semibold text-error"
 
 // A new reminder, or with `editing`, one from the week, filled in and saved with "Save changes".
 // `onDeleted` follows "Delete reminder", which only an edit has.
-type ReminderFormProps = { editing?: ReminderJson; onSaved: (reminder: ReminderJson) => void; onDeleted?: (reminder: ReminderJson) => void }
+// `firstField` "note" starts in the Note field, for the menu's Add note.
+type ReminderFormProps = {
+  editing?: ReminderJson
+  firstField?: "title" | "note"
+  onSaved: (reminder: ReminderJson) => void
+  onDeleted?: (reminder: ReminderJson) => void
+}
 
-function ReminderForm({ editing, onSaved, onDeleted }: ReminderFormProps) {
+function ReminderForm({ editing, firstField = "title", onSaved, onDeleted }: ReminderFormProps) {
   // Delete asks once, "Delete for good?", and a second press deletes. It can't be undone.
   const [confirming, setConfirming] = useState(false)
   // A reminder being edited starts at its own date and time, on this browser's clock, like the form saves it.
@@ -133,7 +139,7 @@ function ReminderForm({ editing, onSaved, onDeleted }: ReminderFormProps) {
           defaultValue={editing?.title}
           required
           pattern=".*\S.*"
-          autoFocus
+          autoFocus={firstField === "title"}
           autoComplete="off"
           placeholder="Remind me to…"
           onValueChange={(value) => {
@@ -220,6 +226,7 @@ function ReminderForm({ editing, onSaved, onDeleted }: ReminderFormProps) {
         {/* Enter starts a new line here; Save saves. */}
         <Textarea
           name="note"
+          autoFocus={firstField === "note"}
           autoResize
           rows={1}
           defaultValue={editing?.description ?? ""}

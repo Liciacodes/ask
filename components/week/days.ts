@@ -1,5 +1,5 @@
 import type { ReminderJson } from "@/lib/reminders"
-import { weekRange } from "@/lib/time"
+import { instantAt, weekRange } from "@/lib/time"
 
 const DAY = 86_400_000
 
@@ -18,8 +18,10 @@ function monthTitle(first: Date, last: Date, timeZone: string, locale?: string) 
   return new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone }).formatRange(first, last)
 }
 
-function weekDays(now: Date, timeZone: string) {
-  const { from, to } = weekRange(now, timeZone)
+// The week that `shown` (any day of it, YYYY-MM-DD on the person's clock) is in, or this week without it. `now` says
+// which day, if any, is today: a week away from this one has none.
+function weekDays(now: Date, timeZone: string, shown?: string | null) {
+  const { from, to } = weekRange(shown ? instantAt(shown, "12:00", timeZone) : now, timeZone)
   const today = dayKey(now, timeZone)
   // Noon is always inside its day, even in a week where the clocks change.
   const noons = Array.from({ length: 7 }, (_, i) => new Date(from.getTime() + i * DAY + DAY / 2))
@@ -31,7 +33,17 @@ function weekDays(now: Date, timeZone: string) {
     today: dayKey(noon, timeZone) === today,
   }))
   const range = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone }).formatRange(noons[0], noons[6])
-  return { from, to, days, range, title: monthTitle(noons[0], noons[6], timeZone) }
+  // `start` names the week: its Monday. `current` says whether it's this week.
+  return { from, to, days, range, title: monthTitle(noons[0], noons[6], timeZone), start: days[0].key, current: days.some((day) => day.today) }
+}
+
+// The Monday of the week `instant` falls in, on the clock in `timeZone`.
+const weekStartOf = (instant: Date, timeZone: string) => dayKey(weekRange(instant, timeZone).from, timeZone)
+
+// The Monday `weeks` weeks after (or before) `monday`, both YYYY-MM-DD.
+function shiftWeek(monday: string, weeks: number) {
+  const [year, month, day] = monday.split("-").map(Number)
+  return new Date(Date.UTC(year, month - 1, day + weeks * 7)).toISOString().slice(0, 10)
 }
 
 const timeOf = (reminder: ReminderJson, timeZone: string) =>
@@ -52,4 +64,4 @@ function localWhen({ date, time }: { date: string; time: string }) {
   }
 }
 
-export { dayKey, localWhen, monthTitle, timeOf, weekDays, whenOf, type Day }
+export { dayKey, localWhen, monthTitle, shiftWeek, timeOf, weekDays, weekStartOf, whenOf, type Day }

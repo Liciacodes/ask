@@ -1,24 +1,22 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Account } from "@/components/account";
 import { RemindersToggle } from "@/components/reminders-toggle";
 import { SiteFooter } from "@/components/site-footer";
 import { CommandBar, CommandBarShortcut, CommandBarTrigger, keycap, type CommandBarHandle } from "@/components/command-bar/command-bar";
-import { SparkleIcon } from "@/components/command-bar/icons";
-import type { Command } from "@/components/command-bar/commands";
+import { ChevronLeftIcon, ChevronRightIcon, SparkleIcon } from "@/components/command-bar/icons";
 import type { Done, Proposal } from "@/components/command-bar/use-agent";
 import { cardRects, playArrival, playFadeIn } from "@/components/week/arrival";
 import { useMinuteClock } from "@/components/week/clock";
-import { localWhen, weekDays, whenOf, type Day } from "@/components/week/days";
+import { localWhen, shiftWeek, weekDays, weekStartOf, whenOf, type Day } from "@/components/week/days";
 import { useWeek } from "@/components/week/use-week";
 import { Week, WeekNote, type Dashed } from "@/components/week/week";
 import type { ReminderJson } from "@/lib/reminders";
 import { localDateTime } from "@/lib/time";
 
 type Outcome =
-  | { chosen: Command }
   | { saved: ReminderJson }
   | { agent: Done }
   | { moved: ReminderJson }
@@ -31,9 +29,17 @@ const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 // The reminder's title stands out from the rest of the line.
 const marked = "font-semibold";
 
-// The calendar tile in the header: today's month on red, and today's date under it.
-function TodayTile({ now, timezone, day }: { now: Date; timezone: string; day: string }) {
+// Previous and next week: quiet icon buttons beside the "Week of" line, 44px to tap.
+const weekArrow =
+  "grid size-11 place-items-center rounded-xl text-ink outline-offset-2 hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent";
+// "This week", away from it: a white pill like the header's others.
+const thisWeekButton =
+  "ml-1 flex min-h-11 items-center rounded-2xl bg-surface px-3.5 text-[14px] font-semibold text-ink shadow-button outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent";
+
+// The calendar tile in the header: today's month on red, and today's date under it, whichever week is shown.
+function TodayTile({ now, timezone }: { now: Date; timezone: string }) {
   const month = new Intl.DateTimeFormat(undefined, { month: "short", timeZone: timezone }).format(now);
+  const day = new Intl.DateTimeFormat(undefined, { day: "numeric", timeZone: timezone }).format(now);
   return (
     <span aria-hidden="true" className="flex w-13 shrink-0 flex-col items-center overflow-hidden rounded-[14px] bg-surface shadow-tile">
       <span className="w-full bg-month py-0.75 text-center text-[11px] font-bold tracking-[0.06em] text-on-month uppercase">{month}</span>
@@ -81,19 +87,83 @@ export default function Home() {
   // One clock for the whole week: today's column and the now line move to a new day together, and a new week loads
   // its reminders.
   const now = useMinuteClock(here?.now ?? null);
-  const week = here && now ? weekDays(now, here.timezone) : null;
-  const { state, retry, put, move, saving } = useWeek(timezone, week?.days[0].key ?? null);
+  // The week shown: its Monday, or null for this week, which moves on with the clock.
+  const [shownWeek, setShownWeek] = useState<string | null>(null);
+  const [barOpen, setBarOpen] = useState(false);
+  const week = here && now ? weekDays(now, here.timezone, shownWeek) : null;
+  const currentWeek = now && timezone ? weekStartOf(now, timezone) : null;
+  const { state, retry, put, move, saving } = useWeek(timezone, week?.start ?? null);
   const [newest, setNewest] = useState<string | null>(null);
   const weekList = useRef<HTMLOListElement>(null);
   const commandBar = useRef<CommandBarHandle>(null);
   const arriving = useRef<{ id: string; from: DOMRect; before: ReturnType<typeof cardRects> } | null>(null);
   const fading = useRef<string | null>(null);
   const stopArrival = useRef<(() => void) | null>(null);
+  // Each change of week slides the days in from the side it came from; `key` restarts the slide.
+  const [slide, setSlide] = useState<{ key: number; from: "left" | "right" } | null>(null);
+  const sliding = useRef<Animation | null>(null);
+  const scrollToNow = useRef(false);
+
+  const goToWeek = (start: string) => {
+    if (!week || !currentWeek || start === week.start) return;
+    setSlide((was) => ({ key: (was?.key ?? 0) + 1, from: start > week.start ? "right" : "left" }));
+    setShownWeek(start === currentWeek ? null : start);
+  };
+  const goToWeekOf = (reminder: ReminderJson) => {
+    if (timezone) goToWeek(weekStartOf(new Date(reminder.due_at), timezone));
+  };
+  const showThisWeek = () => {
+    if (currentWeek) goToWeek(currentWeek);
+    scrollToNow.current = true;
+  };
+  const step = (weeks: number) => {
+    if (week) goToWeek(shiftWeek(week.start, weeks));
+  };
+
+  // [ and ] move a week back or on, unless the bar is open or the person is typing.
+  const stepRef = useRef(step);
+  useLayoutEffect(() => {
+    stepRef.current = step;
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (barOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== "[" && event.key !== "]") return;
+      if ((event.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      stepRef.current(event.key === "]" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // The days slide 32px in from the side the new week comes from, over 200ms. A new change of week stops the last
+  // slide where it is, so the days always come to rest on the week the header names. No slide with reduced motion.
+  useLayoutEffect(() => {
+    const days = weekList.current;
+    if (!slide || !days) return;
+    sliding.current?.cancel();
+    sliding.current = null;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const offset = slide.from === "right" ? 32 : -32;
+    sliding.current = days.animate([{ transform: `translateX(${offset}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], {
+      duration: 200,
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+    });
+  }, [slide]);
+
+  // Show this week scrolls the now line into view, once this week is on screen.
+  useEffect(() => {
+    if (!scrollToNow.current || !week?.current) return;
+    scrollToNow.current = false;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    const target = document.querySelector("[data-now]") ?? weekList.current;
+    target?.scrollIntoView({ block: "center", behavior });
+  });
 
   // The card the bar is waiting on, kept while its id stays the same: the bar reports a new object every render.
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const propose = useCallback((next: Proposal | null) => setProposal((was) => (was?.id === next?.id ? was : next)), []);
-  const [barOpen, setBarOpen] = useState(false);
   // The reminder a yes has just saved in a dashed card's place, while that card fills to solid.
   const [landing, setLanding] = useState<string | null>(null);
   const landed = useCallback(() => setLanding(null), []);
@@ -101,10 +171,11 @@ export default function Home() {
 
   // Once the new card is in the week, fly it in (or, from a conversation with no dashed card, fade it in) before the
   // browser paints it.
+  // A card saved into another week waits for that week to load before it fades in.
   useLayoutEffect(() => {
     const arrival = arriving.current;
     const fade = fading.current;
-    if (!weekList.current) return;
+    if (!weekList.current || state.status !== "ready") return;
     if (arrival) {
       arriving.current = null;
       stopArrival.current = playArrival({ week: weekList.current, ...arrival });
@@ -123,7 +194,14 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-[1272px] flex-1 flex-col px-4 py-7">
       <CommandBar
-        onChoose={(chosen) => setOutcome({ chosen })}
+        onChoose={(chosen) => {
+          if (chosen.value === "show-this-week") showThisWeek();
+        }}
+        onNoteChosen={(reminder) => {
+          // Its week, with its card ringed; the bar opens it to edit, when it can be edited.
+          goToWeekOf(reminder);
+          setNewest(reminder.id);
+        }}
         onReminderSaved={(saved, from) => {
           const flies = inThisWeek(saved);
           if (flies && weekList.current) {
@@ -136,30 +214,44 @@ export default function Home() {
           // Render now, so the card flies in the same moment the bar starts to fade.
           flushSync(() => {
             setOutcome({ saved });
-            if (flies) {
-              setNewest(saved.id);
-              put(saved, true);
+            setNewest(saved.id);
+            if (flies) put(saved, true);
+            else {
+              // Saved into another week: show that week, where the card fades in once it loads.
+              fading.current = saved.id;
+              goToWeekOf(saved);
             }
           });
         }}
         onAgentDone={(result) => {
-          // A cancelled reminder leaves the week; anything else shows on its day, if that day is this week.
-          const shows = result.reminder.status !== "cancelled" && inThisWeek(result.reminder);
+          // A cancelled reminder leaves the week; anything else shows on its day, going to its week if need be.
+          const kept = result.reminder.status !== "cancelled";
+          const shows = kept && inThisWeek(result.reminder);
           setOutcome({ agent: result });
           put(result.reminder, shows);
-          if (!shows) return;
+          if (!kept) return;
           setNewest(result.reminder.id);
+          if (!shows) {
+            fading.current = result.reminder.id;
+            goToWeekOf(result.reminder);
+            return;
+          }
           // The dashed card becomes the saved one in its place; without one, the card fades in.
           const at = timezone ? localDateTime(new Date(result.reminder.due_at), timezone) : null;
           if (dashed && at?.date === dashed.day && at.time === dashed.time) setLanding(result.reminder.id);
           else fading.current = result.reminder.id;
         }}
         onReminderChanged={(reminder) => {
-          // Saved from the form after a click on its card: it changes in place, or moves to its new day.
+          // Saved from the form after a click on its card: it changes in place, or moves to its new day, in this
+          // week or another, which then shows.
           const shows = inThisWeek(reminder);
           setOutcome({ agent: { done: "change", reminder } });
           put(reminder, shows);
-          if (shows) setNewest(reminder.id);
+          setNewest(reminder.id);
+          if (!shows) {
+            fading.current = reminder.id;
+            goToWeekOf(reminder);
+          }
         }}
         onReminderDeleted={(reminder) => {
           setOutcome({ deleted: reminder });
@@ -173,14 +265,27 @@ export default function Home() {
       >
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-h-14 items-center gap-4">
-            {here && week && <TodayTile now={here.now} timezone={here.timezone} day={week.days.find((day) => day.today)?.number ?? ""} />}
+            {here && now && <TodayTile now={now} timezone={here.timezone} />}
             {week && (
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col">
                 <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.015em]">{week.title}</h1>
-                {/* Seen only: screen readers hear the week from the section's heading below. */}
-                <p aria-hidden="true" className="text-[14px] font-medium text-muted">
-                  Week of {week.range}
-                </p>
+                <div className="-ml-1 flex flex-wrap items-center gap-x-1">
+                  {/* Seen only: screen readers hear the week from the section's heading below. */}
+                  <p aria-hidden="true" className="mr-1 ml-1 text-[14px] font-medium text-muted">
+                    Week of {week.range}
+                  </p>
+                  <button type="button" aria-label="Previous week" aria-keyshortcuts="[" title="Previous week ( [ )" onClick={() => step(-1)} className={weekArrow}>
+                    <ChevronLeftIcon className="size-4" />
+                  </button>
+                  <button type="button" aria-label="Next week" aria-keyshortcuts="]" title="Next week ( ] )" onClick={() => step(1)} className={weekArrow}>
+                    <ChevronRightIcon className="size-4" />
+                  </button>
+                  {!week.current && (
+                    <button type="button" onClick={showThisWeek} className={thisWeekButton}>
+                      This week
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -197,15 +302,10 @@ export default function Home() {
         <section aria-labelledby="week-title" className="mt-5 flex flex-1 flex-col">
           {/* The header shows which week it is; this names it for screen readers. */}
           <h2 id="week-title" className="sr-only">
-            This week{week && `, ${week.range}`}
+            {week && !week.current ? `Week of ${week.range}` : `This week${week ? `, ${week.range}` : ""}`}
           </h2>
           <div className="flex min-h-6 flex-wrap items-center gap-x-5 gap-y-1 text-[14px]">
             <p role="status" className="empty:-me-5">
-              {outcome && "chosen" in outcome && (
-                <>
-                  You chose <span className={marked}>{outcome.chosen.label}</span>
-                </>
-              )}
               {outcome && "saved" in outcome && (
                 <>
                   Saved <span className={marked}>{outcome.saved.title}</span> for {whenOf(outcome.saved)}
@@ -232,7 +332,13 @@ export default function Home() {
               <WeekNote
                 state={state}
                 onRetry={retry}
-                emptyHint={<>Nothing due this week. Press {shortcut} to create a reminder.</>}
+                emptyHint={
+                  week.current ? (
+                    <>Nothing due this week. Press {shortcut} to create a reminder.</>
+                  ) : (
+                    <>Nothing due in the week of {week.range}.</>
+                  )
+                }
               />
             )}
           </div>

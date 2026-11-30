@@ -118,8 +118,8 @@ test("the button is a 44px tap target, and Tab reaches it with a visible focus r
 
   const box = (await turnOn(page).boundingBox())!
   expect(box.height).toBeGreaterThanOrEqual(44)
-  await page.keyboard.press("Tab")
-  await page.keyboard.press("Tab")
+  // Past the week's two arrows and Ask anything.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab")
   await expect(turnOn(page)).toBeFocused()
   await expect(turnOn(page)).toHaveCSS("outline-style", "solid")
 })

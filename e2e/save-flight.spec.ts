@@ -208,12 +208,15 @@ test("with reduced motion nothing moves: the bar and the card just fade", async 
   }
 })
 
-test("a reminder for another week doesn't fly; only the bar fades", async ({ page }) => {
+test("a reminder for another week doesn't fly: the bar fades and the days slide to its week", async ({ page }) => {
   await goHome(page, week())
   await saveDentist(page, "02122026")
   await settled(page)
 
-  expect(new Set((await startedSince(page)).map((s) => s.target))).toEqual(new Set(["bar"]))
+  const started = await startedSince(page)
+  // "ol" is the list of days.
+  expect(new Set(started.map((s) => s.target))).toEqual(new Set(["bar", "ol"]))
+  expect(started.find((s) => s.target === "ol")?.properties).toEqual(["transform", "opacity"])
 })
 
 test("when the day is off screen there's nowhere to fly: the card fades in", async ({ page }) => {

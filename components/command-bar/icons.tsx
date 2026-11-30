@@ -100,6 +100,22 @@ function SparkleIcon(props: IconProps) {
   )
 }
 
+function ChevronLeftIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m10 3.5-4.5 4.5 4.5 4.5" />
+    </Icon>
+  )
+}
+
+function ChevronRightIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m6 3.5 4.5 4.5-4.5 4.5" />
+    </Icon>
+  )
+}
+
 // A link that opens in a new tab.
 function ExternalIcon(props: IconProps) {
   return (
@@ -110,4 +126,4 @@ function ExternalIcon(props: IconProps) {
   )
 }
 
-export { AskIcon, BellIcon, CalendarIcon, CheckIcon, ExternalIcon, NoteAddIcon, NotesIcon, SearchIcon, SparkleIcon, CalendarAddIcon }
+export { AskIcon, BellIcon, CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ExternalIcon, NoteAddIcon, NotesIcon, SearchIcon, SparkleIcon, CalendarAddIcon }
