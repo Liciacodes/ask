@@ -85,7 +85,7 @@ function ClockIcon(props: SVGProps<SVGSVGElement>) {
 
 // A reminder's colour, as a small round dot before its title.
 function CategoryDot({ category, className = "size-2" }: { category: Category; className?: string }) {
-  return <span aria-hidden="true" className={`shrink-0 rounded-full ${categoryDot[category]} ${className}`} />
+  return <span aria-hidden="true" data-card-dot="" className={`shrink-0 rounded-full ${categoryDot[category]} ${className}`} />
 }
 
 export { CategoryDot, CategoryIcon, ClockIcon, categoryName }

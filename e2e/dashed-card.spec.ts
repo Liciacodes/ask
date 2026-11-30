@@ -26,9 +26,11 @@ const recordMotion = () => {
         ? "dashed face"
         : el.dataset.id
           ? `card ${el.getAttribute("aria-label")?.split(",")[0]}`
-          : el.dataset.barLayer !== undefined || el.closest("[data-bar-layer]")
-            ? "bar"
-            : el.tagName.toLowerCase()
+          : (el.dataset.cardDot !== undefined || el.dataset.cardIcon !== undefined) && el.closest<HTMLElement>("[data-id]")
+            ? `card ${el.closest<HTMLElement>("[data-id]")!.getAttribute("aria-label")?.split(",")[0]}'s ${el.dataset.cardDot !== undefined ? "dot" : "icon"}`
+            : el.dataset.barLayer !== undefined || el.closest("[data-bar-layer]")
+              ? "bar"
+              : el.tagName.toLowerCase()
   const log = (el: HTMLElement, animation: Animation) => {
     const effect = animation.effect as KeyframeEffect
     const keyframes = effect.getKeyframes()
@@ -194,20 +196,27 @@ test("the new card keeps an accent ring", async ({ page }) => {
   await expect(day(page, "Wednesday 18 November").getByRole("option")).not.toHaveAttribute("data-newest")
 })
 
-test("a change: the card it would move fades to half strength, the dashed card shows its new place, and no puts it back", async ({ page }) => {
+test("a change: the card it would move steps back with its words still readable, the dashed card shows its new place, and no puts it back", async ({ page }) => {
   await fakeAgent(page, turn(proposes("changeReminder", moveDentistInput, moveDentist)))
   await goHome(page, [dentist])
   await ask(page, "move the dentist to tomorrow")
 
   const original = day(page, "Wednesday 18 November").getByRole("option", { name: /^Dentist/ })
   await expect(day(page, "Thursday 19 November").locator("[data-dashed]")).toHaveText("Dentist09:00Not saved")
-  await expect(original).toHaveCSS("opacity", "0.5")
+  // Its dot and icon fade and its title turns grey, but the card itself isn't see-through: its words read at 4.5:1.
+  await expect(original).toHaveAttribute("data-replaced", "")
+  await expect(original).toHaveCSS("opacity", "1")
+  await expect(original.locator("[data-card-icon]")).toHaveCSS("opacity", "0.3")
+  await expect(original.locator("[data-card-dot]")).toHaveCSS("opacity", "0.3")
+  await expect(original).toHaveCSS("color", await painted(page, "--muted"))
   await expect(footer(page)).toContainText("the dashed card on Thursday shows where it will go")
 
   await page.keyboard.press("Escape")
 
   await expect(dashed(page)).toHaveCount(0)
-  await expect(original).toHaveCSS("opacity", "1")
+  await expect(original).not.toHaveAttribute("data-replaced", "")
+  await expect(original.locator("[data-card-icon]")).toHaveCSS("opacity", "1")
+  await expect(original).toHaveCSS("color", await painted(page, "--ink"))
 })
 
 test("a change saved: the card moves into the dashed card's place, at full strength", async ({ page }) => {
@@ -354,6 +363,7 @@ test("only transform and opacity animate, from asking to saving", async ({ page 
   await settled(page)
 
   const week = (await started(page)).filter((s) => s.target !== "bar")
-  expect(week.map((s) => s.target)).toEqual(expect.arrayContaining(["card Dentist", "dashed face"]))
+  // The moved card's dot and icon fade back in; its words never faded.
+  expect(week.map((s) => s.target)).toEqual(expect.arrayContaining(["card Dentist's dot", "card Dentist's icon", "dashed face"]))
   for (const s of week) expect(s.properties.every((p) => ["opacity", "transform"].includes(p)), `${s.target}: ${s.properties}`).toBe(true)
 })
