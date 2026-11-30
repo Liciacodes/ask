@@ -296,9 +296,10 @@
   pointer-events: none;
 }
 
-/* A card a waiting change would move fades to half strength while the dashed card shows where it would go, and back
-   when you say no. */
-[data-slot="week-board-card"][data-dimming] {
+/* A card a waiting change would move steps back while the dashed card shows where it would go, and comes back when
+   you say no. Its dot and icon fade, its shadow goes and its border turns faint, but its words stay readable at
+   4.5:1: the title turns grey, never see-through. Only the fade animates. */
+[data-slot="week-board-card"][data-dimming] :is([data-card-dot], [data-card-icon]) {
   transition: opacity 150ms var(--ease-out);
 
   @media (prefers-reduced-motion: reduce) {
@@ -307,7 +308,13 @@
 }
 
 [data-slot="week-board-card"][data-replaced] {
-  opacity: 0.5;
+  border-color: var(--line-faint);
+  box-shadow: none;
+  color: var(--muted);
+
+  & :is([data-card-dot], [data-card-icon]) {
+    opacity: 0.3;
+  }
 }
 
 body {

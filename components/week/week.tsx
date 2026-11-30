@@ -108,21 +108,9 @@ function cardName(reminder: ReminderJson, timezone: string) {
     .join(", ")
 }
 
-// Today's red line at the current minute, moved on as each minute turns.
-function NowLine({ timezone, hours }: { timezone: string; hours: Hours }) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    let timer = 0
-    const next = () => {
-      timer = window.setTimeout(() => {
-        setNow(new Date())
-        next()
-      }, 60_000 - (Date.now() % 60_000))
-    }
-    next()
-    return () => window.clearTimeout(timer)
-  }, [])
-
+// Today's red line at the current minute, from the page's clock (components/week/clock.ts), the same one that says
+// which column is today.
+function NowLine({ now, timezone, hours }: { now: Date; timezone: string; hours: Hours }) {
   const top = nowTop(localDateTime(now, timezone).time, hours)
   if (top === null) return null
   return (
@@ -172,10 +160,12 @@ type WeekProps = {
   onMove: (reminder: ReminderJson, day: string) => void
   // A click on a card, or Enter on it, opens it in the form to edit.
   onOpen: (reminder: ReminderJson) => void
+  // The page's clock: the now line reads it, as `days` (which one is today) were worked out from it.
+  now: Date
   ref: Ref<HTMLOListElement>
 }
 
-function Week({ days, timezone, state, newest, saving, dashed, landing, onLanded, barOpen, onMove, onOpen, ref }: WeekProps) {
+function Week({ days, now, timezone, state, newest, saving, dashed, landing, onLanded, barOpen, onMove, onOpen, ref }: WeekProps) {
   const moveHint = useId()
 
   // The dashed card shows while the bar waits on it, and fades out after a no. One that a yes has just saved goes
@@ -427,7 +417,7 @@ function Week({ days, timezone, state, newest, saving, dashed, landing, onLanded
                         )
                       })}
                     </parts.Cards>
-                    {day.today && <NowLine timezone={timezone} hours={hours} />}
+                    {day.today && <NowLine now={now} timezone={timezone} hours={hours} />}
                   </>
                 )
               }}

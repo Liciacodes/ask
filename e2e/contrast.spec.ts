@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test"
 import { did, fakeAgent, proposes, says, turn } from "./fake-agent"
 import { bar, fakeMe, fakeSave, goHome, openBar, openForm, reminder, status, title } from "./helpers"
 
-// Every word on the main screens, light and dark, reads at 4.5:1 against what's behind it (3:1 for large text, and
-// for icons), measured from the colours the browser paints.
+// Every word on the main screens, light and dark, reads at 4.5:1 against what's behind it, large text too; only
+// graphics, like icons, need just 3:1. Measured from the colours the browser paints.
 
 test.use({ timezoneId: "Africa/Lagos", locale: "en-GB" })
 
@@ -78,9 +78,8 @@ function lowContrast(scope: string | null): Low[] {
     const style = getComputedStyle(element)
     const painted = parse(field && !field.value ? getComputedStyle(field, "::placeholder").color : style.color)[0]
     if (!painted || painted[3] === 0) continue
-    const size = parseFloat(style.fontSize)
-    const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700)
-    const needs = element.closest("[data-graphic]") || large ? 3 : 4.5
+    // Words need 4.5:1 whatever their size; only graphics, like an icon, get by with 3:1.
+    const needs = element.closest("[data-graphic]") ? 3 : 4.5
     const text: Rgba = [painted[0], painted[1], painted[2], painted[3] * opacity(element)]
     const worst = Math.min(...backgrounds(element).map((behind) => ratio(over(text, behind), behind)))
     if (worst < needs) low.push({ text: words.slice(0, 60), ratio: Math.round(worst * 100) / 100, needs })
@@ -198,6 +197,21 @@ for (const colorScheme of ["light", "dark"] as const) {
 
       await expect(bar(page).getByRole("button", { name: "Save changes" })).toBeVisible()
       await expectReadable(page)
+    })
+
+    test("the card a waiting change would move, still readable while it steps back", async ({ page }) => {
+      const dentist = reminder("Dentist", "2026-11-18T08:00:00.000Z", { category: "health", status: "sent", sent_at: "2026-11-18T08:00:01.000Z" })
+      const card = { title: "Dentist", description: null, date: "2026-11-18", time: "09:00", category: "health" } as const
+      await fakeAgent(page, turn(proposes("changeReminder", { id: dentist.id, date: "2026-11-19" }, { action: "change", before: card, after: { ...card, date: "2026-11-19" } })))
+      await goHome(page, [dentist])
+      await openBar(page)
+      await page.keyboard.type("move the dentist to tomorrow")
+      await page.keyboard.press("Enter")
+      await expect(page.locator("[data-replaced]")).toBeVisible()
+
+      // Proves its words, the title, the time and the Sent pill, are among those measured.
+      expect(await page.locator("[data-replaced]").getByText("Sent", { exact: true }).count()).toBe(1)
+      await expectReadable(page, "[data-replaced]")
     })
 
     test("a dashed card waiting for your OK, with its Not saved pill", async ({ page }) => {

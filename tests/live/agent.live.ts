@@ -4,13 +4,14 @@
 // All 42 take about 63 calls and, at the last live run's 1,400 tokens in and up to 300 out a call, about 100,000
 // tokens: half of Groq's free day, which the live site shares. Run them when the site is quiet, or a few at a
 // time: `npm run test:live -- -t "dentist"`, with ASK_LIVE_CALLS set to the calls agreed for the run.
-import { APICallError, readUIMessageStream, wrapLanguageModel, type LanguageModelMiddleware } from "ai"
+import { readUIMessageStream, wrapLanguageModel, type LanguageModelMiddleware } from "ai"
 import { afterEach, expect, test, vi } from "vitest"
 import { agentStream, type AgentMessage } from "@/lib/agent/agent"
 import { agentModel } from "@/lib/agent/model"
 import type { Preview } from "@/lib/agent/plans"
 import { agentCases } from "../agent-cases"
 import { saveAll, setUpTestDatabase, TEST_VISITOR } from "../api/helpers"
+import { callBudget, waitingForGroq } from "./budget"
 
 setUpTestDatabase()
 
@@ -21,7 +22,8 @@ const MAX_CALLS_PER_CASE = 3
 const agreedCalls = process.env.ASK_LIVE_CALLS
 const CALLS_FOR_THIS_RUN = agreedCalls === undefined || agreedCalls === "" ? Infinity : Number(agreedCalls)
 if (!(CALLS_FOR_THIS_RUN >= 0)) throw new Error(`ASK_LIVE_CALLS must be a number of calls, not "${agreedCalls}"`)
-let callsThisRun = 0
+// Every request to Groq takes one, retries after a 429 included (tests/live/budget.ts).
+const budget = callBudget(CALLS_FOR_THIS_RUN)
 
 // Groq's free tier takes 8,000 tokens a minute, so each call waits until the last minute's calls leave room for one
 // as big as the biggest so far. If that guess is still short, Groq says how long to wait, and the live run waits it
@@ -50,20 +52,6 @@ async function roomForACall() {
   }
 }
 
-async function waitingForGroq<T>(call: () => PromiseLike<T>, cost: Cost) {
-  for (let waits = 0; ; waits++) {
-    try {
-      return await call()
-    } catch (error) {
-      if (waits === GROQ_WAITS_PER_CALL || !APICallError.isInstance(error) || error.statusCode !== 429) throw error
-      const seconds = Number(error.responseHeaders?.["retry-after"])
-      const ms = (Number.isFinite(seconds) ? seconds * 1000 : 10_000) + 250
-      cost.groqMs += ms
-      await sleep(ms)
-    }
-  }
-}
-
 function pacedModel(cost: Cost) {
   let calls = 0
   return wrapLanguageModel({
@@ -71,11 +59,15 @@ function pacedModel(cost: Cost) {
     middleware: {
       wrapStream: async ({ doStream }) => {
         if (++calls > MAX_CALLS_PER_CASE) throw new Error(`More than ${MAX_CALLS_PER_CASE} Groq calls for one sentence`)
-        if (++callsThisRun > CALLS_FOR_THIS_RUN) throw new Error(`The ${CALLS_FOR_THIS_RUN} Groq calls agreed for this run are used up`)
         const pacing = performance.now()
         await roomForACall()
         cost.pacedMs += performance.now() - pacing
-        const { stream, ...rest } = await waitingForGroq(doStream, cost)
+        const { stream, ...rest } = await waitingForGroq(doStream, {
+          budget,
+          waits: GROQ_WAITS_PER_CALL,
+          sleep,
+          onWait: (ms) => (cost.groqMs += ms),
+        })
         const counting = new TransformStream<StreamPart, StreamPart>({
           transform(part, controller) {
             if (part.type === "finish") {

@@ -3,7 +3,12 @@ import { NAMES_A_DATE } from "./which-week"
 // Whether a message says when: a clock time, a day, a date or a span from now. Such a message is almost always a
 // reminder to set, so a first "didn't understand" for it is turned down and the model is asked again (agent.ts).
 
-const NUMBER_WORD = "\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty-five|a few|a couple of"
+// How many, in a span from now: digits, "a", "an", "a few", "a couple of", or a number in words up to ninety-nine,
+// like "eleven", "twenty-five" or "forty five".
+const UNITS = "one|two|three|four|five|six|seven|eight|nine"
+const TEENS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
+const TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+const NUMBER_WORD = `\\d+|a few|a couple of|an?|(?:${TENS})(?:[-\\s](?:${UNITS}))?|${TEENS}|${UNITS}`
 
 const SAYS_WHEN = [
   // 7pm, 10 am, 9.30pm, 6:15 p.m.

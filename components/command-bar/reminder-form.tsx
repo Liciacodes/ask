@@ -94,8 +94,11 @@ function ReminderForm({ editing, onSaved, onDeleted }: ReminderFormProps) {
     inFlight.current = true
     const form = new FormData(event.currentTarget)
     const dueAt = new Date(`${form.get("date")}T${form.get("time")}`).toISOString()
-    // An edit sends the time only when it changed: the server turns down any time that has passed, even the same one.
-    const when = editing && new Date(editing.due_at).getTime() === new Date(dueAt).getTime() ? {} : { due_at: dueAt, timezone: browserZone() }
+    // An edit sends the time only when the person changed the date or time fields from what they first showed: the
+    // server turns down any time that has passed, even the same one. Comparing the fields, not the instant they make,
+    // keeps a reminder due at 09:00:30 (the fields show 09:00) from being moved to 09:00:00.
+    const unchanged = editing !== undefined && form.get("date") === defaults.date && form.get("time") === defaults.time
+    const when = unchanged ? {} : { due_at: dueAt, timezone: browserZone() }
     setSaving(true)
     setProblems({})
     try {
