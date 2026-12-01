@@ -290,10 +290,11 @@ export default function Home() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <CommandBarTrigger className="flex min-h-11.5 items-center gap-2.5 rounded-2xl bg-strong py-1 pr-2 pl-4.5 text-[15px] font-semibold text-on-strong outline-offset-2 transition-transform duration-160 ease-out focus-visible:outline-2 focus-visible:outline-accent active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100">
+            {/* A touch screen has no shortcut to show, so the button keeps even sides. */}
+            <CommandBarTrigger className="flex min-h-11.5 items-center gap-2.5 rounded-2xl bg-strong py-1 pr-2 pl-4.5 touch:pr-4.5 text-[15px] font-semibold text-on-strong outline-offset-2 transition-transform duration-160 ease-out focus-visible:outline-2 focus-visible:outline-accent active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100">
               <SparkleIcon className="size-4" />
               Ask anything
-              <CommandBarShortcut className="min-w-11 rounded-[10px] bg-strong-key px-2.25 py-1.25 text-center font-sans text-[12px] font-semibold" />
+              <CommandBarShortcut className="min-w-11 rounded-[10px] bg-strong-key px-2.25 py-1.25 text-center font-sans text-[12px] font-semibold touch:hidden" />
             </CommandBarTrigger>
             <RemindersToggle />
             <Account />
@@ -304,7 +305,7 @@ export default function Home() {
           <h2 id="week-title" className="sr-only">
             {week && !week.current ? `Week of ${week.range}` : `This week${week ? `, ${week.range}` : ""}`}
           </h2>
-          <div className="flex min-h-6 flex-wrap items-center gap-x-5 gap-y-1 text-[14px]">
+          <div data-week-line="" className="flex min-h-6 flex-wrap items-center gap-x-5 gap-y-1 text-[14px]">
             <p role="status" className="empty:-me-5">
               {outcome && "saved" in outcome && (
                 <>
@@ -334,7 +335,10 @@ export default function Home() {
                 onRetry={retry}
                 emptyHint={
                   week.current ? (
-                    <>Nothing due this week. Press {shortcut} to create a reminder.</>
+                    <>
+                      Nothing due this week. <span className="touch:hidden">Press {shortcut} to create a reminder.</span>
+                      <span className="hidden touch:inline">Tap Ask anything to create a reminder.</span>
+                    </>
                   ) : (
                     <>Nothing due in the week of {week.range}.</>
                   )

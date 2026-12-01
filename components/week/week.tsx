@@ -282,6 +282,7 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
       {/* From tablet width up, a time grid: the hours, then a column a day with each card at its time. On a phone the
           same days stack, each with its cards in a list. */}
       <div
+        data-week-board=""
         style={at({ "--grid": `${gridHeight(hours)}px` })}
         className="mt-5 overflow-x-clip rounded-4xl bg-surface p-3 shadow-board md:grid md:grid-cols-[64px_minmax(0,1fr)] md:pb-5"
       >
