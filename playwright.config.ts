@@ -22,7 +22,11 @@ export default defineConfig({
     baseURL: url,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // iPhone Safari is WebKit, and it lays some pages out differently from Chromium's phone emulation.
+    { name: "webkit", testMatch: "phone.spec.ts", use: { ...devices["Desktop Safari"] } },
+  ],
   webServer: {
     command: `${testDb} npm run build && ${testDb} next start --port ${PORT}`,
     url,

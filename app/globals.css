@@ -153,6 +153,9 @@
   --font-sans: var(--font-figtree), system-ui, sans-serif;
 }
 
+/* A touch screen with no keyboard to speak of: no hover and a coarse pointer. Keyboard shortcuts aren't offered there. */
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+
 /* The one motion curve: a strong ease-out. Tailwind's ease-out utility and plain CSS both read it. */
 @theme static {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -335,6 +338,18 @@
 
   & :is([data-card-dot], [data-card-icon]) {
     opacity: 0.3;
+  }
+}
+
+/* On a phone, the line above the week takes no room while it has nothing to say, so the week sits right under the
+   header. Its status stays in the page, so what it says later is still read out. */
+@media (width < 48rem) {
+  [data-week-line]:not(:has(> :not(:empty))) {
+    min-height: 0;
+
+    & ~ [data-week-board] {
+      margin-top: 0;
+    }
   }
 }
 

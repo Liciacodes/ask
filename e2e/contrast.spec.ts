@@ -294,6 +294,16 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("status").filter({ hasText: "add Ask to your Home Screen" })).toBeVisible()
         await expectReadable(page)
       })
+
+      test.describe("at iPhone size, on a touch screen", () => {
+        test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+        test("the header, Ask anything without its shortcut, and the empty week's line", async ({ page }) => {
+          await goHome(page)
+          await expect(page.getByText("Tap Ask anything to create a reminder.")).toBeVisible()
+          await expectReadable(page)
+        })
+      })
     })
 
     for (const [path, heading] of [

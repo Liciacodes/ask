@@ -232,7 +232,7 @@ function ReminderForm({ editing, firstField = "title", onSaved, onDeleted }: Rem
           defaultValue={editing?.description ?? ""}
           placeholder="Optional"
           onValueChange={() => clear("note")}
-          className="max-h-32 min-h-10 w-full resize-none border-b-[1.5px] border-line bg-transparent py-2 text-[15px] font-medium text-ink outline-none placeholder:text-muted focus:border-accent data-invalid:border-error"
+          className="max-h-32 min-h-10 w-full resize-none border-b-[1.5px] border-line bg-transparent py-2 text-[16px] font-medium text-ink outline-none placeholder:text-muted focus:border-accent data-invalid:border-error"
         />
         {problems.note && (
           <FieldError match className={error}>
