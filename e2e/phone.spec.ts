@@ -98,6 +98,38 @@ test.describe("on an iPhone", () => {
     expect((await box(board(page))).y).toBeGreaterThan(line.y + line.height)
   })
 
+  // iOS raises the keyboard only for a focus() made while the tap is handled, not in a microtask or a later task.
+  // React handles clicks in listeners on the document, so each of those is wrapped to note where focus is the moment
+  // it returns, before any microtask runs. The tap's capture listener is where the bar opens, and focus must already
+  // be in the search when it returns.
+  test("a tap on Ask anything opens the bar with focus in its search, set while the tap is handled", async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: { capture: boolean; focused: string }[] = ((window as unknown as { seen: typeof seen }).seen = [])
+      const add = EventTarget.prototype.addEventListener
+      EventTarget.prototype.addEventListener = function (type, listener, options) {
+        if (this !== document || type !== "click" || typeof listener !== "function") return add.call(this, type, listener, options)
+        const capture = options === true || (typeof options === "object" && options.capture === true)
+        return add.call(this, type, function (this: unknown, event: Event) {
+          const result = listener.call(this, event)
+          const focused = document.activeElement
+          seen.push({ capture, focused: focused?.getAttribute("placeholder") ?? focused?.getAttribute("role") ?? focused?.tagName ?? "" })
+          return result
+        }, options)
+      }
+    })
+    await goHome(page)
+
+    await askButton(page).tap()
+    const seen = await page.evaluate(() => (window as unknown as { seen: { capture: boolean; focused: string }[] }).seen)
+    expect(seen.find((one) => one.capture)?.focused).toBe("Type a command or ask anything")
+
+    // And it stays there, so what you type lands in the search.
+    await expect(search(page)).toBeFocused()
+    await page.keyboard.type("remind")
+    await expect(search(page)).toHaveValue("remind")
+    await expect(bar(page).getByRole("option", { selected: true })).toHaveAccessibleName("Create reminder")
+  })
+
   // iPhone Safari zooms the page in when a field under 16px is tapped, and stays zoomed after, which cuts off both of
   // the page's gutters. Desktop WebKit doesn't zoom, so this checks the cause: every field's own size.
   test("every field you type into is at least 16px, so Safari never zooms the page", async ({ page }) => {
