@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { askButton, fakeMe, goHome, reminder } from "./helpers"
+import { askButton, bar, fakeMe, goHome, reminder, search } from "./helpers"
 
 // Ask on a phone: the header keeps the week's 16px side gutter, a touch screen gets no keyboard shortcut hint, and
 // the week sits right under the header.
@@ -96,6 +96,35 @@ test.describe("on an iPhone", () => {
     const line = await box(hint)
     expect(line.y).toBeGreaterThan((await box(signIn(page))).y)
     expect((await box(board(page))).y).toBeGreaterThan(line.y + line.height)
+  })
+
+  // iPhone Safari zooms the page in when a field under 16px is tapped, and stays zoomed after, which cuts off both of
+  // the page's gutters. Desktop WebKit doesn't zoom, so this checks the cause: every field's own size.
+  test("every field you type into is at least 16px, so Safari never zooms the page", async ({ page }) => {
+    await page.route("**/api/notes", (route) => route.fulfill({ json: { reminders: [] } }))
+    await goHome(page)
+    const fields = bar(page).locator("input:not([type='hidden']), textarea, select, [contenteditable]:not([contenteditable='false'])")
+    const tooSmall = () =>
+      fields.evaluateAll((all) =>
+        all.filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16).map((field) => `${field.outerHTML.slice(0, 80)}: ${getComputedStyle(field).fontSize}`)
+      )
+
+    await askButton(page).tap()
+    await search(page).tap()
+    expect(await tooSmall(), "the bar's search").toEqual([])
+
+    await page.keyboard.type("remind")
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("textbox", { name: "Note" })).toBeVisible()
+    expect(await fields.count()).toBeGreaterThanOrEqual(2)
+    expect(await tooSmall(), "the reminder form").toEqual([])
+
+    await page.keyboard.press("Escape")
+    await expect(search(page)).toBeFocused()
+    await search(page).fill("show notes")
+    await page.keyboard.press("Enter")
+    await expect(bar(page).getByRole("combobox", { name: "Search notes" })).toBeFocused()
+    expect(await tooSmall(), "the notes search").toEqual([])
   })
 })
 
