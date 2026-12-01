@@ -1,7 +1,9 @@
 "use client"
 
+import { sourceOf } from "@ui-sdk/core"
 import { createParts } from "@ui-sdk/react/primitive"
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react"
+import { flushSync } from "react-dom"
 import type { ReminderJson } from "@/lib/reminders"
 import { commands, type Command } from "./commands"
 import { Conversation, wording } from "./conversation"
@@ -151,6 +153,7 @@ function CommandBar({
   const footer = useRef<HTMLDivElement>(null)
   const hintRow = useRef<HTMLDivElement>(null)
   const current = useRef<HTMLDivElement>(null)
+  const searchField = useRef<HTMLInputElement>(null)
   const leaving = useRef<Snapshot | null>(null)
   const stopSwap = useRef<(() => void) | null>(null)
 
@@ -185,6 +188,18 @@ function CommandBar({
       ref={root}
       controller={bar}
       className={className}
+      // The trigger opens the bar on a touch focused on the bar itself, so no keyboard appears. A tap on Ask anything
+      // should open it ready to type, and iOS raises the keyboard only for a focus() made while the tap is handled.
+      // So the tap opens it here instead, as the controller (its own focus then goes to the search, too), renders it
+      // at once, and focuses the search before the handler returns.
+      onClickCapture={(event) => {
+        const trigger = (event.target as Element).closest("[data-slot='command-bar-trigger']")
+        if (!trigger || open || sourceOf(event.nativeEvent) !== "touch") return
+        event.stopPropagation()
+        bar.setOpen(true, { reason: "trigger-press" })
+        flushSync(() => {})
+        searchField.current?.focus()
+      }}
       onOpenChange={(open, details) => {
         if (open) {
           delete root.current?.dataset.closing
@@ -264,7 +279,7 @@ function CommandBar({
             <>
               <div className={fieldRow}>
                 <SparkleIcon className="size-4.5 shrink-0 text-ink" />
-                <parts.Input autoFocus placeholder="Type a command or ask anything" className={fieldText} />
+                <parts.Input ref={searchField} autoFocus placeholder="Type a command or ask anything" className={fieldText} />
               </div>
               {/* The chosen row takes a soft grey tint across its whole width. */}
               <parts.List className="flex max-h-[min(360px,50vh)] flex-col gap-0.5 overflow-y-auto px-2">
