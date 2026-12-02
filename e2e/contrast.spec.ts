@@ -269,6 +269,39 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectReadable(page)
     })
 
+    test("a done card, grey with its tick, in today's tinted column, and the done status line", async ({ page }) => {
+      const gym = reminder("Gym", "2026-11-18T07:00:00.000Z", { status: "sent", sent_at: "2026-11-18T07:00:01.000Z", category: "exercise" })
+      await page.route("**/api/reminders/*/done", (route) => route.fulfill({ json: { ...gym, done_at: "2026-11-18T09:20:00.000Z" } }))
+      await goHome(page, [gym])
+      await page.getByRole("option", { name: /^Gym/ }).click()
+      await bar(page).getByRole("button", { name: "Mark done" }).click()
+
+      await expect(status(page)).toHaveText("Done: Gym")
+      await expect(page.locator("[data-done] [data-card-tick]")).toBeVisible()
+      await addIconSwatches(page)
+      await expectReadable(page)
+    })
+
+    test("a sent reminder opened to see, with its Sent pill, its note, Mark done and Add to Google Calendar", async ({ page }) => {
+      await goHome(page, [
+        reminder("Invoice", "2026-11-16T08:00:00Z", { status: "sent", sent_at: "2026-11-16T08:00:01Z", category: "work", description: "Send to Ada" }),
+      ])
+      await page.getByRole("option", { name: /^Invoice/ }).click()
+
+      await expect(bar(page).getByRole("button", { name: "Mark done" })).toBeFocused()
+      await expect(bar(page).getByText("Sent", { exact: true })).toBeVisible()
+      await expectReadable(page)
+    })
+
+    test("a done reminder opened to see, with its Done pill and Mark not done", async ({ page }) => {
+      await goHome(page, [reminder("Invoice", "2026-11-16T08:00:00Z", { status: "sent", category: "work", done_at: "2026-11-16T09:00:00Z" })])
+      await page.getByRole("option", { name: /^Invoice/ }).click()
+
+      await expect(bar(page).getByRole("button", { name: "Mark not done" })).toBeVisible()
+      await expect(bar(page).getByText("Done", { exact: true })).toBeVisible()
+      await expectReadable(page)
+    })
+
     test("the header's Turn on reminders button, and the note when notifications are blocked", async ({ page }) => {
       // Undecided, as a real browser starts (headless Chromium starts at "denied"), then a no to the prompt.
       await page.addInitScript(() => {

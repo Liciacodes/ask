@@ -19,8 +19,8 @@ export default function Privacy() {
       <h2>What Ask keeps</h2>
       <ul>
         <li>
-          <strong>Your reminders:</strong> each one&apos;s title, note, date and time, time zone, category, and whether it&apos;s
-          waiting, sent, failed or cancelled.
+          <strong>Your reminders:</strong> each one&apos;s title, note, date and time, time zone, category, whether it&apos;s
+          waiting, sent, failed or cancelled, and when you marked it done.
         </li>
         <li>
           <strong>A visitor cookie:</strong> a random ID that keeps your reminders yours without an account. It lasts up to 400

@@ -215,12 +215,12 @@ test("while a card is picked up, Up, Down and End do nothing: a day keeps its ti
   expect(requests).toEqual([])
 })
 
-test("each day's cards are a list named after the day, and a card that can move says how", async ({ page }) => {
+test("each day's cards are a list named after the day, and each card says what Enter does: a sent one only opens", async ({ page }) => {
   const sent = reminder("Pay rent", "2026-11-19T07:00:00.000Z", { status: "sent", sent_at: "2026-11-19T07:00:00.000Z" })
   await goHome(page, [dentist, sent])
 
   const thursday = page.getByRole("listbox", { name: "Thursday 19 November" })
   await expect(thursday.getByRole("option")).toHaveCount(2)
   await expect(thursday.getByRole("option", { name: /Dentist/ })).toHaveAccessibleDescription("Press Enter to edit it, or Space to move it to another day.")
-  await expect(thursday.getByRole("option", { name: /Pay rent/ })).not.toHaveAttribute("aria-describedby")
+  await expect(thursday.getByRole("option", { name: /Pay rent/ })).toHaveAccessibleDescription("Press Enter to open it.")
 })

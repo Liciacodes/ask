@@ -68,10 +68,11 @@ async function notifyDue({ id, dueAt }: { id: string; dueAt: Date }): Promise<Ou
     UPDATE reminders r SET status = 'failed'
     WHERE r.id = ${id}::uuid
       AND r.status = 'pending'
+      AND r.done_at IS NULL
       AND r.due_at = ${dueAt}
       AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = r.user_id)
     RETURNING r.id, r.user_id AS "userId", r.title, r.due_at AS "dueAt", r.timezone`
-  // Deleted, cancelled, already notified, moved since, or no subscription: nothing to send.
+  // Deleted, cancelled, done, already notified, moved since, or no subscription: nothing to send.
   if (!claimed) return "skipped"
 
   // Claimed: from here on nothing throws, so QStash never retries a message that may have sent something.

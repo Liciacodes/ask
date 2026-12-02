@@ -13,6 +13,7 @@ import { CATEGORIES, guessCategory, type Category } from "@/lib/categories"
 import type { ReminderJson } from "@/lib/reminders"
 import { localDateTime } from "@/lib/time"
 import { AddToCalendar } from "./calendar-link"
+import { toggleDone } from "./done"
 import { CheckIcon } from "./icons"
 
 type Problems = { title?: string; when?: string; note?: string; form?: string }
@@ -50,16 +51,17 @@ const categoryTile = "grid place-items-center rounded-lg bg-soft text-muted"
 const error = "mt-1.5 text-[13px] font-semibold text-error"
 
 // A new reminder, or with `editing`, one from the week, filled in and saved with "Save changes".
-// `onDeleted` follows "Delete reminder", which only an edit has.
+// `onDeleted` follows "Delete reminder", and `onDoneChanged` "Mark done" or "Mark not done", which only an edit has.
 // `firstField` "note" starts in the Note field, for the menu's Add note.
 type ReminderFormProps = {
   editing?: ReminderJson
   firstField?: "title" | "note"
   onSaved: (reminder: ReminderJson) => void
   onDeleted?: (reminder: ReminderJson) => void
+  onDoneChanged?: (reminder: ReminderJson) => void
 }
 
-function ReminderForm({ editing, firstField = "title", onSaved, onDeleted }: ReminderFormProps) {
+function ReminderForm({ editing, firstField = "title", onSaved, onDeleted, onDoneChanged }: ReminderFormProps) {
   // Delete asks once, "Delete for good?", and a second press deletes. It can't be undone.
   const [confirming, setConfirming] = useState(false)
   // A reminder being edited starts at its own date and time, on this browser's clock, like the form saves it.
@@ -92,6 +94,18 @@ function ReminderForm({ editing, firstField = "title", onSaved, onDeleted }: Rem
       inFlight.current = false
       setSaving(false)
     }
+  }
+
+  async function markDone() {
+    if (!editing || inFlight.current) return
+    inFlight.current = true
+    setSaving(true)
+    setProblems({})
+    const result = await toggleDone(editing)
+    inFlight.current = false
+    setSaving(false)
+    if (result.ok) onDoneChanged?.(result.reminder)
+    else setProblems({ form: result.problem })
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -242,11 +256,23 @@ function ReminderForm({ editing, firstField = "title", onSaved, onDeleted }: Rem
       </Field>
       {/* The reminder as it's saved, not as the form shows it: a change goes to Google only once it's saved here. */}
       {editing && <AddToCalendar reminder={editing} className="self-start" />}
-      <div className="flex items-center justify-end gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-4">
         {problems.form && (
           <p role="alert" data-problem="" className="mr-auto text-[13px] font-semibold text-error">
             {problems.form}
           </p>
+        )}
+        {editing && (
+          <Button
+            type="button"
+            onClick={markDone}
+            disabled={saving}
+            focusableWhenDisabled
+            className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent data-disabled:opacity-70"
+          >
+            {!editing.done_at && <CheckIcon className="size-4 shrink-0" />}
+            {editing.done_at ? "Mark not done" : "Mark done"}
+          </Button>
         )}
         {editing && (
           <Button

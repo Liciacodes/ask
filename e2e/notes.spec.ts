@@ -148,13 +148,22 @@ test("a drag still moves a card, and doesn't open it", async ({ page }) => {
   await expect(bar(page)).toHaveCount(0)
 })
 
-test("a sent reminder doesn't open", async ({ page }) => {
-  const sent = reminder("Pay rent", "2026-11-18T08:00:00.000Z", { status: "sent", sent_at: "2026-11-18T08:00:01.000Z" })
+test("a sent reminder opens to be seen, not edited: no fields, no Delete, only Mark done", async ({ page }) => {
+  const sent = reminder("Pay rent", "2026-11-18T08:00:00.000Z", { status: "sent", sent_at: "2026-11-18T08:00:01.000Z", description: "Bank transfer" })
   await goHome(page, [sent])
 
-  await day(page, "Wednesday 18 November").getByRole("option").click()
+  const card = day(page, "Wednesday 18 November").getByRole("option")
+  await expect(card).toHaveAccessibleDescription("Press Enter to open it.")
+  await card.click()
 
-  await expect(bar(page)).toHaveCount(0)
+  await expect(bar(page).getByText("Reminder", { exact: true })).toBeVisible()
+  await expect(bar(page).getByText("Pay rent")).toBeVisible()
+  await expect(bar(page).getByText("Bank transfer")).toBeVisible()
+  await expect(bar(page).getByText("Sent", { exact: true })).toBeVisible()
+  await expect(bar(page).getByRole("textbox")).toHaveCount(0)
+  await expect(bar(page).getByRole("button", { name: "Delete reminder" })).toHaveCount(0)
+  await expect(bar(page).getByRole("button", { name: "Mark done" })).toBeFocused()
+  await expect(bar(page).getByRole("link", { name: /Add to Google Calendar/ })).toBeVisible()
 })
 
 test("Delete reminder asks once, then deletes for good: the bar closes and the status line says so", async ({ page }) => {

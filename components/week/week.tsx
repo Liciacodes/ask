@@ -4,7 +4,7 @@ import { Button } from "@ui-sdk/react/button"
 import { createParts } from "@ui-sdk/react/primitive"
 import type { TransferMessage } from "@ui-sdk/core"
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react"
-import { NotesIcon } from "@/components/command-bar/icons"
+import { CheckIcon, NotesIcon } from "@/components/command-bar/icons"
 import type { Category } from "@/lib/categories"
 import type { ReminderJson } from "@/lib/reminders"
 import { localDateTime } from "@/lib/time"
@@ -101,6 +101,7 @@ function cardName(reminder: ReminderJson, timezone: string) {
     reminder.category !== "other" && reminder.category,
     reminder.status === "sent" && "sent",
     reminder.status === "failed" && "not sent",
+    reminder.done_at && "done",
     // The whole note: the card itself only has room for a line of it, or an icon.
     reminder.description && `note: ${reminder.description}`,
   ]
@@ -167,6 +168,7 @@ type WeekProps = {
 
 function Week({ days, now, timezone, state, newest, saving, dashed, landing, onLanded, barOpen, onMove, onOpen, ref }: WeekProps) {
   const moveHint = useId()
+  const openHint = useId()
 
   // The dashed card shows while the bar waits on it, and fades out after a no. One that a yes has just saved goes
   // at once: its card takes its place, under a copy of its dashed face that fades (`landing`).
@@ -246,7 +248,10 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
     onMove(reminder, details.to)
   }
 
-  const locked = (id: string) => saving.has(id) || byId.get(id)?.status !== "pending"
+  // Sent, not sent or done: it stays where it is. It still opens, to be seen and marked done or not, unless it's saving.
+  const locked = (id: string) => saving.has(id) || byId.get(id)?.status !== "pending" || Boolean(byId.get(id)?.done_at)
+  const opens = (id: string) => !saving.has(id)
+  const hintFor = (id: string) => (!locked(id) ? moveHint : opens(id) ? openHint : undefined)
   const label = (id: string) => {
     const reminder = byId.get(id)
     return reminder && cardName(reminder, timezone)
@@ -279,6 +284,9 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
       <p id={moveHint} hidden>
         Press Enter to edit it, or Space to move it to another day.
       </p>
+      <p id={openHint} hidden>
+        Press Enter to open it.
+      </p>
       {/* From tablet width up, a time grid: the hours, then a column a day with each card at its time. On a phone the
           same days stack, each with its cards in a list. */}
       <div
@@ -302,6 +310,7 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
           lists={lists}
           accepts={accepts}
           locked={locked}
+          opens={opens}
           open={(id: string) => {
             const reminder = byId.get(id)
             if (reminder) onOpen(reminder)
@@ -366,11 +375,13 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
                           )
                         }
                         const reminder = byId.get(id)!
+                        const done = Boolean(reminder.done_at)
                         return (
                           <parts.Card
                             key={reminder.id}
                             value={reminder.id}
                             data-id={reminder.id}
+                            data-done={done ? "" : undefined}
                             data-newest={newest === reminder.id ? "" : undefined}
                             data-replaced={dashed?.replaces === reminder.id ? "" : undefined}
                             data-dimming={shownDashed?.replaces === reminder.id ? "" : undefined}
@@ -380,20 +391,26 @@ function Week({ days, now, timezone, state, newest, saving, dashed, landing, onL
                             data-crowded={spot.lanes >= 3 ? "" : undefined}
                             title={spot.lanes >= 3 ? reminder.title : undefined}
                             aria-label={cardName(reminder, timezone)}
-                            aria-describedby={locked(reminder.id) ? undefined : moveHint}
+                            aria-describedby={hintFor(reminder.id)}
                             style={spotAt(spot)}
                             className={`@container relative flex min-h-12 items-center gap-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent md:absolute md:top-(--top) md:left-(--left) md:h-12 md:w-(--width) ${savedCard}`}
                           >
                             <span data-card-words="" className={cardWords}>
+                              {/* Done: a tick in place of the dot, and the title in grey. The category's icon stays
+                                  at the end, and the card's name says "done". */}
                               <span data-card-title-row="" className={titleRow}>
-                                <CategoryDot category={reminder.category} />
-                                <span className={cardTitle}>{reminder.title}</span>
+                                {done ? (
+                                  <CheckIcon data-card-tick="" strokeWidth="2.25" className="size-3 shrink-0 -mx-0.5 text-ink" />
+                                ) : (
+                                  <CategoryDot category={reminder.category} />
+                                )}
+                                <span className={`${cardTitle} ${done ? "text-muted" : ""}`}>{reminder.title}</span>
                               </span>
                               <span data-card-time-row="" className={timeRow}>
                                 <ClockIcon data-card-clock="" className="shrink-0" />
                                 <time dateTime={reminder.due_at} className="shrink-0">{timeOf(reminder, timezone)}</time>
-                                {reminder.status === "sent" && <span className={pills.sent}>Sent</span>}
-                                {reminder.status === "failed" && <span className={pills.failed}>Not sent</span>}
+                                {!done && reminder.status === "sent" && <span className={pills.sent}>Sent</span>}
+                                {!done && reminder.status === "failed" && <span className={pills.failed}>Not sent</span>}
                                 {/* A grid card has no room for its note: an icon says there is one, and shows it on hover.
                                     Screen readers hear the note in the card's name. */}
                                 {reminder.description && (

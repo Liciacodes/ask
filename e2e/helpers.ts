@@ -13,6 +13,7 @@ const reminder = (title: string, due_at: string, extra: Partial<ReminderJson> = 
   status: "pending",
   category: guessCategory(title),
   sent_at: null,
+  done_at: null,
   created_at: "2026-11-10T09:00:00.000Z",
   ...extra,
 })

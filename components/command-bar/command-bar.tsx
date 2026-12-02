@@ -11,6 +11,7 @@ import { Notes } from "./notes"
 import { AskIcon, BellIcon, SparkleIcon } from "./icons"
 import { ASK, commandBar, createCommandBarController } from "./primitive"
 import { ReminderForm } from "./reminder-form"
+import { readOnly, ReminderView } from "./reminder-view"
 import { fieldRow, fieldText } from "./styles"
 import { useAgent, type Agent, type Done, type Proposal } from "./use-agent"
 import { playSwap, snapshot, type Snapshot } from "./view-swap"
@@ -54,6 +55,12 @@ const hints = {
 
 type View = keyof typeof hints | "conversation"
 
+// A reminder that can't be edited, opened from its card: Enter presses its one button.
+const viewHints = (reminder: ReminderJson): Hint[] => [
+  [["↵"], reminder.done_at ? "mark not done" : "mark done"],
+  [["esc"], "close"],
+]
+
 // What Enter and Esc do right now in the conversation, and where the week shows the card. Nothing while an action
 // you approved is running.
 function conversationHints(agent: Agent, dashedHint: string | undefined): Hint[] {
@@ -89,6 +96,8 @@ type CommandBarProps = {
   onReminderChanged?: (reminder: ReminderJson) => void
   // ...or deleted for good from the same form.
   onReminderDeleted?: (reminder: ReminderJson) => void
+  // ...or marked done, or not done.
+  onReminderDone?: (reminder: ReminderJson) => void
   // A reminder chosen in Show notes: the page shows its week. The bar opens it to edit when it can be edited.
   onNoteChosen?: (reminder: ReminderJson) => void
   // `edit(reminder)` opens the bar straight to the form, filled in with that reminder.
@@ -110,6 +119,7 @@ function CommandBar({
   dashedHint,
   onReminderChanged = ignore,
   onReminderDeleted = ignore,
+  onReminderDone = ignore,
   onNoteChosen = ignore,
   ref,
   children,
@@ -156,6 +166,15 @@ function CommandBar({
   const searchField = useRef<HTMLInputElement>(null)
   const leaving = useRef<Snapshot | null>(null)
   const stopSwap = useRef<(() => void) | null>(null)
+
+  // Marked done or not done from the form or the view. From a session that has ended, the week shows it and the bar
+  // stays as it is now.
+  const doneChanged = (reminder: ReminderJson) => {
+    if (formSession !== liveSession.current) return onReminderDone(reminder)
+    if (root.current) root.current.dataset.closing = "saved"
+    onReminderDone(reminder)
+    bar.close()
+  }
 
   const swapTo = (next: View) => {
     if (paper.current && footer.current && current.current) {
@@ -334,6 +353,14 @@ function CommandBar({
                 swapTo("reminder")
               }}
             />
+          ) : editing && readOnly(editing) ? (
+            <>
+              <div className={fieldRow}>
+                <BellIcon className="size-4.5 shrink-0 text-ink" />
+                <p className="text-[17px] font-semibold">Reminder</p>
+              </div>
+              <ReminderView key={`${formSession}-${editing.id}`} reminder={editing} onDoneChanged={doneChanged} />
+            </>
           ) : (
             <>
               <div className={fieldRow}>
@@ -364,13 +391,19 @@ function CommandBar({
                   onReminderDeleted(reminder)
                   bar.close()
                 }}
+                onDoneChanged={doneChanged}
               />
             </>
           )}
           </div>
           <div ref={footer} aria-hidden="true" className="px-5 pt-2 pb-3.5 text-[13px] font-medium text-muted">
             <div ref={hintRow} className="flex min-h-[22.5px] flex-wrap gap-x-5 gap-y-1.5">
-              {(view === "conversation" ? conversationHints(agent, dashedHint) : hints[view]).map(([keys, action]) => (
+              {(view === "conversation"
+                ? conversationHints(agent, dashedHint)
+                : view === "reminder" && editing && readOnly(editing)
+                  ? viewHints(editing)
+                  : hints[view]
+              ).map(([keys, action]) => (
                 <span key={action} className="inline-flex items-center gap-1.5">
                   {keys.map((key) => (
                     <kbd key={key} className={keycap}>

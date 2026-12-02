@@ -24,9 +24,11 @@ type WeekBoardOptions = {
   onListsChange?: (lists: TransferLists, details: MoveDetails) => void
   // Whether a day takes the card: never a day that has passed.
   accepts?: (key: string, day: string) => boolean
-  // Whether a card can't be picked up, like one already sent, or one whose move is still saving. It doesn't open either.
+  // Whether a card can't be picked up, like one already sent, or one whose move is still saving.
   locked?: (key: string) => boolean
-  // A click on a card, or Enter on it, opens it to edit.
+  // Whether a click or Enter opens it; left out, a card opens when it isn't locked.
+  opens?: (key: string) => boolean
+  // A click on a card, or Enter on it, opens it.
   open?: (key: string) => void
   // What screen readers call a card and a day, and what they hear as a card moves.
   label?: (key: string) => string | undefined
@@ -45,6 +47,7 @@ const weekBoard = definePrimitive({
     onListsChange: "callback",
     accepts: "action",
     locked: "action",
+    opens: "action",
     open: "action",
     label: "action",
     dayLabel: "action",
@@ -77,7 +80,8 @@ const weekBoard = definePrimitive({
     const roving = createRovingFocus(context, { slot: "card", key: "focused", move: spatialMove() })
 
     const open = (key: string) => {
-      if (!locked(key)) context.options().open?.(key)
+      const opens = context.options().opens
+      if (opens ? opens(key) : !locked(key)) context.options().open?.(key)
     }
 
     const keydown = (event: KeyboardEvent, key: string, el: HTMLElement) => {

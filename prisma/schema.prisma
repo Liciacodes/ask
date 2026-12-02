@@ -46,6 +46,9 @@ model Reminder {
   // The due time a QStash message is waiting for (lib/notifications/schedule.ts), so the daily cron doesn't
   // publish it again. A moved reminder no longer matches, and gets a new message.
   notifyScheduledFor DateTime? @map("notify_scheduled_for") @db.Timestamptz(3)
+  // When it was marked done, from its notification's Done or its card; null while it isn't. A done reminder gets no
+  // notification.
+  doneAt      DateTime?      @map("done_at") @db.Timestamptz(3)
 
   @@index([userId, dueAt])
   @@index([status, dueAt])
