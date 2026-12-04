@@ -60,13 +60,14 @@ async function publishAll(reminders: Due[]) {
   return { scheduled, failed }
 }
 
-// Pending reminders due in the next 7 days, not yet scheduled for their time, whose owner has a subscription.
+// Pending reminders not done, due in the next 7 days, not yet scheduled for their time, whose owner has a subscription.
 function unscheduled(now: Date, ownerId?: string) {
   const end = new Date(now.getTime() + WINDOW_MS)
   return db.$queryRaw<Due[]>`
     SELECT r.id, r.due_at AS "dueAt"
     FROM reminders r
     WHERE r.status = 'pending'
+      AND r.done_at IS NULL
       AND r.due_at > ${now} AND r.due_at <= ${end}
       AND r.notify_scheduled_for IS DISTINCT FROM r.due_at
       AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.owner_id = r.user_id)
@@ -77,7 +78,7 @@ function unscheduled(now: Date, ownerId?: string) {
 // After a reminder is saved: schedules it if it needs a message. Never fails the save: a publish that fails is
 // logged, and the daily cron picks it up, unless it's due before the cron runs.
 async function scheduleIfDue(reminder: Reminder, now = new Date()) {
-  if (reminder.status !== "pending" || !inWindow(reminder.dueAt, now)) return
+  if (reminder.status !== "pending" || reminder.doneAt || !inWindow(reminder.dueAt, now)) return
   if (reminder.notifyScheduledFor?.getTime() === reminder.dueAt.getTime()) return
   if (!qstashSettings()) return
   if (!(await db.pushSubscription.findFirst({ where: { ownerId: reminder.userId }, select: { id: true } }))) return

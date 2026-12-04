@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Account } from "@/components/account";
 import { RemindersToggle } from "@/components/reminders-toggle";
@@ -22,6 +22,7 @@ type Outcome =
   | { moved: ReminderJson }
   | { notMoved: { title: string; reason: string } }
   | { deleted: ReminderJson }
+  | { doneChanged: ReminderJson }
   | null;
 
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
@@ -189,6 +190,20 @@ export default function Home() {
   const inThisWeek = (reminder: ReminderJson) =>
     week !== null && reminder.due_at >= week.from.toISOString() && reminder.due_at < week.to.toISOString();
 
+  // A notification's Snooze or Done (public/sw.js) changed a reminder: its card shows it at once, at its new time or
+  // done, or leaves the week it's no longer in.
+  const fromNotification = useEffectEvent((event: MessageEvent) => {
+    const message = event.data as { type?: string; reminder?: ReminderJson } | null;
+    if (message?.type !== "reminder-changed" || !message.reminder) return;
+    put(message.reminder, inThisWeek(message.reminder));
+  });
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const listen = (event: MessageEvent) => fromNotification(event);
+    navigator.serviceWorker.addEventListener("message", listen);
+    return () => navigator.serviceWorker.removeEventListener("message", listen);
+  }, []);
+
   const shortcut = <CommandBarShortcut className={`${keycap} min-w-11 text-[12px]`} />;
 
   return (
@@ -257,6 +272,10 @@ export default function Home() {
           setOutcome({ deleted: reminder });
           put(reminder, false);
         }}
+        onReminderDone={(reminder) => {
+          setOutcome({ doneChanged: reminder });
+          put(reminder, inThisWeek(reminder));
+        }}
         ref={commandBar}
         onProposal={propose}
         onOpenChange={setBarOpen}
@@ -321,6 +340,11 @@ export default function Home() {
               {outcome && "deleted" in outcome && (
                 <>
                   Deleted: <span className={marked}>{outcome.deleted.title}</span>
+                </>
+              )}
+              {outcome && "doneChanged" in outcome && (
+                <>
+                  {outcome.doneChanged.done_at ? "Done" : "Not done"}: <span className={marked}>{outcome.doneChanged.title}</span>
                 </>
               )}
               {outcome && "notMoved" in outcome && (

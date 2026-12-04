@@ -42,10 +42,39 @@ async function updateReminder(reminder: Reminder, { title, description, due_at, 
     due_at.getTime() > Date.now()
   const updated = await db.reminder.update({
     where: { id: reminder.id },
-    data: { title, description, dueAt: due_at, timezone, status, category, ...(reopens && { status: "pending", sentAt: null }) },
+    data: { title, description, dueAt: due_at, timezone, status, category, ...(reopens && { status: "pending", sentAt: null, doneAt: null }) },
   })
   await scheduleIfDue(updated)
   return { ok: true, reminder: updated }
+}
+
+const SNOOZE_MS = 10 * 60_000
+
+type Snoozed = { ok: true; reminder: Reminder; snoozed: boolean } | { ok: false; reason: "cancelled" | "gone" }
+
+// A notification's Snooze: the reminder comes back 10 minutes from now, waiting and not done, with a notification of
+// its own, scheduled like a new reminder's. `wasDueAt` is the time the notification was for. The move only happens
+// while the reminder is still due then, checked in the same UPDATE, so a second tap, a retried request or two at once
+// snooze it once; the others get it as it already is.
+async function snoozeReminder(reminder: Reminder, wasDueAt: Date, now = new Date()): Promise<Snoozed> {
+  const { count } = await db.reminder.updateMany({
+    where: { id: reminder.id, userId: reminder.userId, dueAt: wasDueAt, status: { not: "cancelled" } },
+    data: { dueAt: new Date(now.getTime() + SNOOZE_MS), status: "pending", sentAt: null, doneAt: null },
+  })
+  const current = await db.reminder.findFirst({ where: { id: reminder.id, userId: reminder.userId } })
+  if (!current) return { ok: false, reason: "gone" }
+  if (count === 0) return current.status === "cancelled" ? { ok: false, reason: "cancelled" } : { ok: true, reminder: current, snoozed: false }
+  await scheduleIfDue(current)
+  return { ok: true, reminder: current, snoozed: true }
+}
+
+// Done, from a notification or the card; or not done again. Marking it done twice keeps the first time.
+async function markDone(reminder: Reminder, done: boolean) {
+  await db.reminder.updateMany({
+    where: { id: reminder.id, userId: reminder.userId, ...(done && { doneAt: null }) },
+    data: { doneAt: done ? new Date() : null },
+  })
+  return db.reminder.findFirst({ where: { id: reminder.id, userId: reminder.userId } })
 }
 
 async function deleteReminder(userId: string, id: string) {
@@ -73,4 +102,4 @@ function remindersWithNotes(userId: string, limit = 100) {
   })
 }
 
-export { createReminder, deleteReminder, findReminder, remindersDue, remindersWithNotes, updateReminder }
+export { createReminder, deleteReminder, findReminder, markDone, remindersDue, remindersWithNotes, snoozeReminder, SNOOZE_MS, updateReminder }

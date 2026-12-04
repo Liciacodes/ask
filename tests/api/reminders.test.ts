@@ -30,6 +30,7 @@ describe("POST /api/reminders", () => {
       status: "pending",
       category: "shopping",
       sent_at: null,
+      done_at: null,
       created_at: expect.any(String),
     })
     const saved = await db.reminder.findUniqueOrThrow({ where: { id: body.id } })

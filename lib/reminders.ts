@@ -45,6 +45,14 @@ const reminderChanges = z
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, "Send at least one field to change")
 
+// A notification's Snooze sends the time the notification was for, which has passed: it isn't checked against now.
+// A reminder no longer due then was snoozed or moved already, and isn't snoozed again.
+const snoozeRequest = z.strictObject({
+  due_at: z.iso
+    .datetime({ offset: true, error: "Send the due_at the notification was for" })
+    .transform((text) => new Date(text)),
+})
+
 // How far back or ahead a week can be asked for.
 const WEEKS_REACH_YEARS = 5
 
@@ -71,10 +79,11 @@ function toJson(reminder: Reminder) {
     status: reminder.status,
     category: reminder.category,
     sent_at: reminder.sentAt?.toISOString() ?? null,
+    done_at: reminder.doneAt?.toISOString() ?? null,
     created_at: reminder.createdAt.toISOString(),
   }
 }
 
 type ReminderJson = ReturnType<typeof toJson>
 
-export { newReminder, reminderChanges, toJson, weekQuery, type ReminderJson }
+export { newReminder, reminderChanges, snoozeRequest, toJson, weekQuery, type ReminderJson }
