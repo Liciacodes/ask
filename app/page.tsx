@@ -76,8 +76,18 @@ function dashedHint(dashed: Dashed | null, days: Day[] | undefined) {
 }
 
 // The server can't know the reader's timezone or today's date there, so the week renders once the browser can say.
-let browser: { timezone: string; now: Date } | undefined;
-const readBrowser = () => (browser ??= { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, now: new Date() });
+// It also reads, once, whether the page was opened after Delete account (components/account.tsx), and tidies the
+// address so a reload doesn't say it again.
+let browser: { timezone: string; now: Date; accountDeleted: boolean } | undefined;
+function accountJustDeleted() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("account") !== "deleted") return false;
+  url.searchParams.delete("account");
+  window.history.replaceState(window.history.state, "", url);
+  return true;
+}
+const readBrowser = () =>
+  (browser ??= { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, now: new Date(), accountDeleted: accountJustDeleted() });
 const nothingOnServer = () => null;
 const neverChanges = () => () => {};
 
@@ -326,6 +336,8 @@ export default function Home() {
           </h2>
           <div data-week-line="" className="flex min-h-6 flex-wrap items-center gap-x-5 gap-y-1 text-[14px]">
             <p role="status" className="empty:-me-5">
+              {/* Until anything else happens. */}
+              {!outcome && here?.accountDeleted && "Your account was deleted."}
               {outcome && "saved" in outcome && (
                 <>
                   Saved <span className={marked}>{outcome.saved.title}</span> for {whenOf(outcome.saved)}

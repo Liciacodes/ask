@@ -94,7 +94,7 @@ export default function Privacy() {
           A browser&apos;s push subscription stays until you turn reminders off there, sign out there, or its push service says
           it no longer takes notifications.
         </li>
-        <li>An account stays until you ask for it to be deleted.</li>
+        <li>An account stays until you delete it in Ask, or ask for it to be deleted.</li>
         <li>
           If you clear your browser&apos;s cookies as a guest, Ask can no longer tell that your guest reminders are yours, so
           delete any you want gone first.
@@ -104,9 +104,10 @@ export default function Privacy() {
       <h2>Deleting everything</h2>
       <p>
         You can delete any reminder yourself: click it in your week, then &ldquo;Delete reminder&rdquo;. To delete your whole
-        account, email <Email /> from the address you sign in with. Your account, its reminders, its sessions and its push
-        subscriptions will be deleted within 30 days, and you&apos;ll get a reply when it&apos;s done. Email the same address
-        with any other question about your data.
+        account, sign in, open the account menu (your name or picture at the top) and choose &ldquo;Delete account&rdquo;:
+        your account, its reminders and their notes, its sessions and its push subscriptions are deleted at once, and
+        can&apos;t be brought back. Or email <Email /> from the address you sign in with, and they will be deleted within 30
+        days, with a reply when it&apos;s done. Email the same address with any other question about your data.
       </p>
 
       <h2>Children</h2>
