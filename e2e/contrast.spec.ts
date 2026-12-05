@@ -142,7 +142,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("the header signed in, and a guest's Sign in link after a sign-in that failed", async ({ page }) => {
       await fakeMe(page, () => ({ name: "Ada Lovelace", email: "ada@example.com", picture: null }))
       await goHome(page)
-      await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Account, Ada Lovelace" })).toBeVisible()
       await expectReadable(page)
 
       await page.unroute("**/api/auth/me")
@@ -151,6 +151,34 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.getByText("Couldn't sign in with Google. Try again.")).toBeVisible()
       await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
       await expectReadable(page)
+    })
+
+    test("the account menu, with Delete account in red, chosen and not", async ({ page }) => {
+      await fakeMe(page, () => ({ name: "Ada Lovelace", email: "ada@example.com", picture: null }))
+      await goHome(page)
+      await page.getByRole("button", { name: "Account, Ada Lovelace" }).focus()
+      await page.keyboard.press("Enter")
+      await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused()
+      await expectReadable(page)
+
+      await page.keyboard.press("ArrowDown")
+      await expect(page.getByRole("menuitem", { name: "Delete account" })).toBeFocused()
+      await expectReadable(page)
+    })
+
+    test("the Delete your account? dialog, and its message when deleting fails", async ({ page }) => {
+      await fakeMe(page, () => ({ name: "Ada Lovelace", email: "ada@example.com", picture: null }))
+      await page.route("**/api/account", (route) => route.fulfill({ status: 500 }))
+      await goHome(page)
+      await page.getByRole("button", { name: "Account, Ada Lovelace" }).click()
+      await page.getByRole("menuitem", { name: "Delete account" }).click()
+      const dialog = page.getByRole("alertdialog", { name: "Delete your account?" })
+      await expect(dialog).toBeVisible()
+      await expectReadable(page, "[role='alertdialog']")
+
+      await dialog.getByRole("button", { name: "Delete account" }).click()
+      await expect(dialog.getByRole("alert")).toHaveText("Couldn't delete your account. Try again.")
+      await expectReadable(page, "[role='alertdialog']")
     })
 
     test("the bar's list, with a row chosen", async ({ page }) => {

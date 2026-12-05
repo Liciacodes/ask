@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { fakeMe, goHome, reminder } from "./helpers"
 
 // The header's account corner. The sign-in trip itself (Google, the callback, guest reminders moving over) is
@@ -6,13 +6,20 @@ import { fakeMe, goHome, reminder } from "./helpers"
 
 const ada = { name: "Ada Lovelace", email: "ada@example.com", picture: null }
 
+// Signed in, the account is a menu: Sign out, and Delete account (e2e/delete-account.spec.ts).
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: /^Account, / }).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+}
+
 test("a guest sees Sign in with Google, which starts the trip to Google", async ({ page }) => {
   await fakeMe(page, () => null)
   await goHome(page)
   const signIn = page.getByRole("link", { name: "Sign in with Google" })
   await expect(signIn).toBeVisible()
   await expect(signIn).toHaveAttribute("href", "/api/auth/signin/google")
-  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Account, / })).toHaveCount(0)
+  await expect(page.getByText("Delete account")).toHaveCount(0)
 })
 
 test("someone signed in sees their name, and Sign out makes them a guest again", async ({ page }) => {
@@ -29,7 +36,8 @@ test("someone signed in sees their name, and Sign out makes them a guest again",
   await expect(page.getByText("Ada Lovelace")).toBeVisible()
   await expect(page.getByRole("link", { name: "Sign in with Google" })).toHaveCount(0)
 
-  await page.getByRole("button", { name: "Sign out" }).click()
+  await expect(page.getByRole("button", { name: "Account, Ada Lovelace" })).toBeVisible()
+  await signOut(page)
   await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
   expect(signOuts).toEqual(["POST"])
 })
@@ -77,13 +85,13 @@ test("a sign-out that fails says so, stays signed in without reloading, and Sign
   // Gone after a reload: it shows whether the page reloaded.
   await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true))
 
-  await page.getByRole("button", { name: "Sign out" }).click()
+  await signOut(page)
 
   await expect(page.getByRole("alert").filter({ hasText: "Ask couldn't sign you out. Try again." })).toBeVisible()
   await expect(page.getByText("Ada Lovelace")).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true)
 
-  await page.getByRole("button", { name: "Sign out" }).click()
+  await signOut(page)
   await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
   expect(attempts).toBe(2)
 })

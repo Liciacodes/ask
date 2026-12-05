@@ -26,4 +26,15 @@ const notFound = () => Response.json({ error: "Reminder not found" }, { status: 
 
 const conflict = (error: string) => Response.json({ error }, { status: 409 })
 
-export { check, checkBody, conflict, notFound }
+// A request Ask's own page made. The browser says where it came from in Sec-Fetch-Site; one that doesn't send it must
+// send an Origin that is this site's. SameSite=Lax cookies already stay off other sites' requests: this is a second
+// lock, for actions that can't be undone.
+function fromThisSite(request: Request) {
+  const site = request.headers.get("sec-fetch-site")
+  if (site !== null) return site === "same-origin"
+  return request.headers.get("origin") === new URL(request.url).origin
+}
+
+const notFromThisSite = () => Response.json({ error: "This can only be done from Ask itself" }, { status: 403 })
+
+export { check, checkBody, conflict, fromThisSite, notFound, notFromThisSite }

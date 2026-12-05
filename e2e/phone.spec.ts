@@ -78,12 +78,12 @@ test.describe("on an iPhone", () => {
   test("signed in, the account row sits right above the week too", async ({ page }) => {
     await fakeMe(page, () => ({ name: "Ada Lovelace", email: "ada@example.com", picture: null }))
     await goHome(page, week)
-    const signOut = page.getByRole("button", { name: "Sign out" })
-    await expect(signOut).toBeVisible()
+    const account = page.getByRole("button", { name: "Account, Ada Lovelace" })
+    await expect(account).toBeVisible()
     await expect(board(page).getByRole("option")).toHaveCount(2)
 
-    // The row: the avatar, then Sign out.
-    const row = await box(signOut.locator("xpath=.."))
+    // The row: the account menu's button, the avatar first.
+    const row = await box(account)
     expect(row.x).toBeCloseTo(16, 0)
     expect((await box(board(page))).y - (row.y + row.height)).toBeLessThanOrEqual(24)
   })
