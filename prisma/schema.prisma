@@ -92,8 +92,28 @@ model User {
   picture   String?
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   sessions  Session[]
+  tokens    PersonalAccessToken[]
 
   @@map("users")
+}
+
+// A token someone made on Connect Ask to Claude, for an AI assistant to call /api/mcp as them (lib/access-tokens.ts).
+// Like a session, only the token's SHA-256 is kept, so the table alone can't act as anyone. Revoked tokens keep their
+// row, with revoked_at set, and stop working at once.
+model PersonalAccessToken {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique @map("token_hash")
+  // The token's first characters, like ask_pat_Xy3k, so its owner can tell their tokens apart.
+  prefix     String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("personal_access_tokens")
 }
 
 // A signed-in browser. The id is the SHA-256 of the token in its cookie, so the table alone can't sign anyone in.

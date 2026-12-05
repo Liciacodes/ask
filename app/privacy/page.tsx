@@ -46,6 +46,10 @@ export default function Privacy() {
           let Ask encrypt notifications for it. Ask also notes the time a notification is scheduled for, and whether it was
           sent.
         </li>
+        <li>
+          <strong>If you connect an AI assistant:</strong> each token&apos;s name, its first few characters, when it was made,
+          last used and revoked, and a scrambled form of the token, so the database alone can&apos;t act as you.
+        </li>
       </ul>
 
       <h2>The assistant</h2>
@@ -54,6 +58,15 @@ export default function Privacy() {
         details of any reminders it looks up are sent to Groq, which runs the AI model that writes the answer. Groq handles them
         under its own privacy policy, and its servers may be outside your country. Nothing changes in your reminders until you
         say yes on the assistant&apos;s card. Making a reminder with the form doesn&apos;t involve the assistant at all.
+      </p>
+
+      <h2>AI assistants you connect</h2>
+      <p>
+        If you make a token on &ldquo;Connect Ask to Claude&rdquo; and give it to an AI assistant, like Claude Code, Cursor or VS
+        Code, that assistant can list your reminders and their notes, add reminders, change them and mark them done, as you.
+        It can&apos;t delete any. What it reads goes to the assistant and the company that runs it, under that company&apos;s own
+        privacy policy: you choose which assistant, and Ask doesn&apos;t send it anything you didn&apos;t ask it for. Revoke a
+        token on the same page and it stops working at once.
       </p>
 
       <h2>Who else handles your data</h2>
@@ -90,6 +103,7 @@ export default function Privacy() {
           removes it for good.
         </li>
         <li>Sign-in sessions end after 30 days, or when you sign out.</li>
+        <li>A token for an AI assistant works until you revoke it or delete your account.</li>
         <li>
           A browser&apos;s push subscription stays until you turn reminders off there, sign out there, or its push service says
           it no longer takes notifications.
@@ -105,7 +119,8 @@ export default function Privacy() {
       <p>
         You can delete any reminder yourself: click it in your week, then &ldquo;Delete reminder&rdquo;. To delete your whole
         account, sign in, open the account menu (your name or picture at the top) and choose &ldquo;Delete account&rdquo;:
-        your account, its reminders and their notes, its sessions and its push subscriptions are deleted at once, and
+        your account, its reminders and their notes, its sessions, its tokens for AI assistants and its push subscriptions
+        are deleted at once, and
         can&apos;t be brought back. Or email <Email /> from the address you sign in with, and they will be deleted within 30
         days, with a reply when it&apos;s done. Email the same address with any other question about your data.
       </p>

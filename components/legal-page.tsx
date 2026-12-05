@@ -6,7 +6,7 @@ import { SiteFooter } from "./site-footer"
 // The privacy and terms pages: plain words on the calm week's white board, with a way back to Ask. Static, with no
 // script of their own, so reading them sets no cookie.
 // Each page's own date: change it whenever that page's words change.
-const UPDATED = { privacy: "4 December 2026", terms: "26 November 2026" } as const
+const UPDATED = { privacy: "5 December 2026", terms: "26 November 2026" } as const
 
 function LegalPage({ title, page, children }: { title: string; page: "privacy" | "terms"; children: ReactNode }) {
   return (

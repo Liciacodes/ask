@@ -144,7 +144,7 @@ export function Account() {
       )}
       {user ? (
         <>
-          {/* Who's signed in, as a menu: Sign out, and Delete account. */}
+          {/* Who's signed in, as a menu: Connect Ask to Claude, Sign out, and Delete account. */}
           <Menu
             onAction={(value) => {
               if (value === "sign-out") void signOut();
@@ -168,6 +168,10 @@ export function Account() {
               </svg>
             </MenuTrigger>
             <MenuContent className="m-0 min-w-48 rounded-2xl border border-line bg-surface p-1.5 text-ink shadow-bar">
+              {/* A link, so it opens in a new tab too: tokens for AI assistants (app/connect). */}
+              <MenuItem render={<a href="/connect" />} className={menuItem}>
+                Connect Ask to Claude
+              </MenuItem>
               <MenuItem value="sign-out" className={menuItem}>
                 Sign out
               </MenuItem>
