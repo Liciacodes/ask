@@ -20,6 +20,7 @@
     "@ai-sdk/groq": "4.0.84",
     "@ai-sdk/react": "4.0.177",
     "@date-fns/tz": "1.5.0",
+    "@modelcontextprotocol/server": "2.4.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@ui-sdk/core": "0.1.0-beta.3",
@@ -27,6 +28,7 @@
     "@upstash/qstash": "2.13.0",
     "ai": "7.0.173",
     "arctic": "3.7.0",
+    "mcp-handler": "2.5.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -34,6 +36,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
     "@next/env": "16.4.6",
     "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.3",

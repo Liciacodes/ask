@@ -22,6 +22,6 @@ function privately(response: NextResponse) {
   return response
 }
 
-// Every API route but the two no browser calls: QStash's callback (/api/notify) and Vercel's cron (/api/cron/…),
-// which need no visitor id.
-export const config = { matcher: "/api/((?!notify$|cron/).*)" }
+// Every API route but the three no browser calls: QStash's callback (/api/notify), Vercel's cron (/api/cron/…) and AI
+// assistants' MCP server (/api/mcp), which need no visitor id.
+export const config = { matcher: "/api/((?!notify$|cron/|mcp$).*)" }

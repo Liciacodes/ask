@@ -40,11 +40,11 @@ async function openDialog(page: Page) {
   await expect(dialog(page)).toBeVisible()
 }
 
-test("Delete account is in the account menu, beside Sign out, and opens a dialog that starts on Cancel", async ({ page }) => {
+test("Delete account is in the account menu, after Sign out, and opens a dialog that starts on Cancel", async ({ page }) => {
   await signedIn(page)
 
   await menuButton(page).click()
-  await expect(page.getByRole("menuitem")).toHaveText(["Sign out", "Delete account"])
+  await expect(page.getByRole("menuitem")).toHaveText(["Connect Ask to Claude", "Sign out", "Delete account"])
   await page.getByRole("menuitem", { name: "Delete account" }).click()
 
   await expect(dialog(page)).toBeVisible()
@@ -163,6 +163,8 @@ test("by keyboard alone: open the menu, choose Delete account, Tab to it and pre
 
   await menuButton(page).focus()
   await page.keyboard.press("Enter")
+  await expect(page.getByRole("menuitem", { name: "Connect Ask to Claude" })).toBeFocused()
+  await page.keyboard.press("ArrowDown")
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused()
   await page.keyboard.press("ArrowDown")
   await expect(page.getByRole("menuitem", { name: "Delete account" })).toBeFocused()

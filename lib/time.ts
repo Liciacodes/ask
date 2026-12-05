@@ -54,4 +54,13 @@ function localDays(from: string, to: string, timeZone: string) {
   return { start: instantAt(from, "00:00", timeZone), end: new Date(new TZDate(year, month - 1, day + 1, timeZone).getTime()) }
 }
 
-export { canonicalTimeZone, daysFrom, instantAt, localDateTime, localDays, weekRange }
+// An exact moment as ISO 8601 on the clock in `timeZone`, with that zone's offset then: "2026-12-08T09:00:00+01:00".
+function isoInZone(instant: Date, timeZone: string) {
+  const local = new TZDate(instant.getTime(), timeZone)
+  const { date, time } = localDateTime(instant, timeZone)
+  const offset = -local.getTimezoneOffset()
+  const sign = offset < 0 ? "-" : "+"
+  return `${date}T${time}:${pad(local.getSeconds())}${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+}
+
+export { canonicalTimeZone, daysFrom, instantAt, isoInZone, localDateTime, localDays, weekRange }

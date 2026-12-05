@@ -158,9 +158,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await goHome(page)
       await page.getByRole("button", { name: "Account, Ada Lovelace" }).focus()
       await page.keyboard.press("Enter")
-      await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused()
+      await expect(page.getByRole("menuitem", { name: "Connect Ask to Claude" })).toBeFocused()
       await expectReadable(page)
 
+      await page.keyboard.press("ArrowDown")
       await page.keyboard.press("ArrowDown")
       await expect(page.getByRole("menuitem", { name: "Delete account" })).toBeFocused()
       await expectReadable(page)
@@ -379,6 +380,48 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectReadable(page)
       })
     }
+
+    test("Connect Ask to Claude, with a new token, the list and the commands", async ({ page }) => {
+      await fakeMe(page, () => ({ name: "Ada Lovelace", email: "ada@example.com", picture: null }))
+      const cursor = { id: crypto.randomUUID(), name: "Cursor", prefix: "ask_pat_Ab12", created_at: "2026-11-10T09:00:00.000Z", last_used_at: null }
+      await page.route("**/api/tokens", (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({ json: { tokens: [cursor] } })
+          : route.fulfill({ status: 201, json: { ...cursor, id: crypto.randomUUID(), name: "Claude Code", token: `ask_pat_${"Xy3k".repeat(10)}abc` } })
+      )
+      await page.route("**/api/tokens/*", (route) => route.fulfill({ status: 500 }))
+      await page.goto("/connect")
+      await expect(page.getByRole("list", { name: "Your tokens" })).toBeVisible()
+      await expectReadable(page)
+
+      await page.getByRole("textbox", { name: "Token name" }).fill("Claude Code")
+      await page.getByRole("button", { name: "Create token" }).click()
+      await expect(page.getByText("Copy this now. You won't see it again.")).toBeVisible()
+      await expectReadable(page)
+
+      // A name the server refuses, under the field.
+      await page.route("**/api/tokens", (route) => route.fulfill({ status: 409, json: { error: "You have 10 tokens. Revoke one first." } }))
+      await page.getByRole("textbox", { name: "Token name" }).fill("One more")
+      await page.getByRole("button", { name: "Create token" }).click()
+      await expect(page.getByText("You have 10 tokens. Revoke one first.")).toBeVisible()
+      await expectReadable(page)
+
+      // The Revoke dialog, and its message when revoking fails.
+      await page.getByRole("button", { name: "Revoke Cursor" }).click()
+      const dialog = page.getByRole("alertdialog")
+      await expect(dialog).toBeVisible()
+      await expectReadable(page, "[role='alertdialog']")
+      await dialog.getByRole("button", { name: "Revoke" }).click()
+      await expect(dialog.getByRole("alert")).toHaveText("Couldn't revoke the token. Try again.")
+      await expectReadable(page, "[role='alertdialog']")
+    })
+
+    test("Connect Ask to Claude for a guest", async ({ page }) => {
+      await fakeMe(page, () => null)
+      await page.goto("/connect")
+      await expect(page.getByRole("link", { name: "Sign in with Google" })).toBeVisible()
+      await expectReadable(page)
+    })
 
     test("another week, with its This week button and arrows, and three cards crowded into one hour", async ({ page }) => {
       await fakeWeeks(page, [

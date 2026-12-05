@@ -86,4 +86,7 @@ function toJson(reminder: Reminder) {
 
 type ReminderJson = ReturnType<typeof toJson>
 
-export { newReminder, reminderChanges, snoozeRequest, toJson, weekQuery, type ReminderJson }
+// The fields' own rules, for the MCP tools (lib/mcp/tools.ts), which name them differently but check them the same.
+const reminderFields = { title, dueAt, timezone }
+
+export { newReminder, reminderChanges, reminderFields, snoozeRequest, toJson, weekQuery, type ReminderJson }

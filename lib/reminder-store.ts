@@ -92,6 +92,30 @@ function remindersDue(userId: string, from: Date, to: Date, { includeCancelled =
   })
 }
 
+// Reminders still to come: waiting, not done, due after `now`, soonest first.
+function upcomingReminders(userId: string, now: Date, limit: number) {
+  return db.reminder.findMany({
+    where: { userId, status: "pending", doneAt: null, dueAt: { gt: now } },
+    orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+    take: limit,
+  })
+}
+
+// Reminders marked done, latest done first. Cancelled ones are left out, as everywhere else.
+function doneReminders(userId: string, limit: number) {
+  return db.reminder.findMany({
+    where: { userId, doneAt: { not: null }, status: { not: "cancelled" } },
+    orderBy: [{ doneAt: "desc" }, { id: "asc" }],
+    take: limit,
+  })
+}
+
+// The timezone of the owner's latest reminder, for an MCP call that doesn't name one; null when they have none.
+async function latestTimeZone(userId: string) {
+  const latest = await db.reminder.findFirst({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { timezone: true } })
+  return latest?.timezone ?? null
+}
+
 // The owner's reminders with a note, latest made first, for the bar's Show notes. Cancelled ones are left out: the
 // week doesn't show them, so choosing one couldn't open it.
 function remindersWithNotes(userId: string, limit = 100) {
@@ -102,4 +126,17 @@ function remindersWithNotes(userId: string, limit = 100) {
   })
 }
 
-export { createReminder, deleteReminder, findReminder, markDone, remindersDue, remindersWithNotes, snoozeReminder, SNOOZE_MS, updateReminder }
+export {
+  createReminder,
+  deleteReminder,
+  doneReminders,
+  findReminder,
+  latestTimeZone,
+  markDone,
+  remindersDue,
+  remindersWithNotes,
+  snoozeReminder,
+  SNOOZE_MS,
+  upcomingReminders,
+  updateReminder,
+}
